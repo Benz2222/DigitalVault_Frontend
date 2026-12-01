@@ -6,8 +6,17 @@ import { saveTokens } from '../utils/tokenStorage'
 
 const PASSWORD = 'Owner@123456'
 
+/** Mở hộp đăng nhập từ menu trên cùng (nếu chưa mở) và trả về form. */
+async function openLogin(user) {
+  const existing = screen.queryByRole('form', { name: 'Đăng nhập' })
+  if (existing) return existing
+  const banner = await screen.findByRole('banner')
+  await user.click(within(banner).getByRole('button', { name: 'Đăng nhập' }))
+  return screen.findByRole('form', { name: 'Đăng nhập' })
+}
+
 async function fillLogin(user, email, password) {
-  const form = screen.getByRole('form', { name: 'Đăng nhập' })
+  const form = await openLogin(user)
   await user.type(within(form).getByLabelText('Email'), email)
   await user.type(within(form).getByLabelText('Mật khẩu'), password)
   await user.click(within(form).getByRole('button', { name: 'Đăng nhập' }))
@@ -19,7 +28,8 @@ describe('Đăng nhập', () => {
   it('login_EmptyFields_ShowsValidationWithoutCallingApi', async () => {
     const user = userEvent.setup()
     renderApp('/')
-    await user.click(await screen.findByRole('button', { name: 'Đăng nhập' }))
+    const form = await openLogin(user)
+    await user.click(within(form).getByRole('button', { name: 'Đăng nhập' }))
     expect(screen.getByText('Vui lòng nhập email.')).toBeInTheDocument()
     expect(screen.getByText('Vui lòng nhập mật khẩu.')).toBeInTheDocument()
   })
@@ -132,6 +142,7 @@ describe('Phân quyền & phiên', () => {
 describe('Đăng ký', () => {
   async function openRegister(user) {
     renderApp('/')
+    await openLogin(user)
     await user.click(await screen.findByRole('button', { name: 'Tạo tài khoản mới' }))
     return screen.findByRole('dialog')
   }
@@ -182,6 +193,7 @@ describe('Quên mật khẩu', () => {
   it('forgot_ThreeSteps_NewPasswordWorks', async () => {
     const user = userEvent.setup()
     renderApp('/')
+    await openLogin(user)
     await user.click(await screen.findByRole('button', { name: 'Quên mật khẩu?' }))
     const dialog = await screen.findByRole('dialog')
     await user.type(within(dialog).getByLabelText('Email'), 'executor@example.com')
@@ -200,6 +212,7 @@ describe('Quên mật khẩu', () => {
   it('forgot_WrongOtp_ShowsError', async () => {
     const user = userEvent.setup()
     renderApp('/')
+    await openLogin(user)
     await user.click(await screen.findByRole('button', { name: 'Quên mật khẩu?' }))
     const dialog = await screen.findByRole('dialog')
     await user.type(within(dialog).getByLabelText('Email'), 'executor@example.com')

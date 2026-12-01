@@ -9,8 +9,13 @@ import { USE_MOCK } from './utils/env'
 
 async function enableMocking() {
   if (!USE_MOCK) return
-  const { worker } = await import('./mocks/browser')
-  await worker.start({ onUnhandledRequest: 'bypass', quiet: true })
+  try {
+    const { worker } = await import('./mocks/browser')
+    await worker.start({ onUnhandledRequest: 'bypass', quiet: true })
+  } catch (err) {
+    // Không để trắng trang: vẫn hiển thị giao diện, các lệnh gọi API sẽ báo lỗi kết nối.
+    console.error('[mock] Không bật được dữ liệu mô phỏng (MSW):', err)
+  }
 }
 
 enableMocking().then(() => {
