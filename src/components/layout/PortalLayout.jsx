@@ -1,0 +1,83 @@
+import { useState } from 'react'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { LogOut, Menu, X } from 'lucide-react'
+import { PORTALS } from '../../config/portals'
+import { useAuth } from '../../hooks/useAuth'
+import { ROLE_INFO, roleLabel } from '../../utils/roleRoutes'
+import Logo from '../common/Logo'
+import PortalSwitcher from './PortalSwitcher'
+
+function initials(name) {
+  const parts = (name || '?').trim().split(/\s+/)
+  return (parts[parts.length - 1]?.[0] || '?').toUpperCase()
+}
+
+/** Khung chung cho mọi cổng: thanh bên trái + nội dung. Trên điện thoại thanh bên trượt ra từ nút menu. */
+export default function PortalLayout({ role }) {
+  const { user, logout } = useAuth()
+  const location = useLocation()
+  const [openPath, setOpenPath] = useState(null)
+  // Menu tự đóng khi đổi trang: chỉ "mở" nếu vẫn đang ở trang lúc bấm mở.
+  const open = openPath === location.pathname
+  const portal = PORTALS[role]
+  const prefix = ROLE_INFO[role].prefix
+
+  // ProtectedRoute tự đưa về trang chủ khi phiên bị xóa.
+  const onLogout = logout
+
+  return (
+    <div className="av-shell">
+      <aside className={`av-sidebar ${open ? 'is-open' : ''}`} aria-label="Thanh điều hướng">
+        <div className="av-sidebar-logo">
+          <Logo subtitle={portal.subtitle} />
+          <button type="button" className="av-icon-btn av-sidebar-close" onClick={() => setOpenPath(null)} aria-label="Đóng menu">
+            <X size={20} />
+          </button>
+        </div>
+        <PortalSwitcher roles={user?.roles} current={role} />
+        <nav className="av-sidebar-nav">
+          {portal.sections.map((section) => (
+            <div key={section.title}>
+              <div className="av-section-title">{section.title}</div>
+              {section.items.map(({ path, label, icon: Icon, soon }) => (
+                <NavLink
+                  key={path}
+                  to={`${prefix}/${path}`}
+                  className={({ isActive }) => `av-nav-item ${isActive ? 'active' : ''} ${soon ? 'is-disabled' : ''}`}
+                  aria-disabled={soon ? 'true' : undefined}
+                  tabIndex={soon ? -1 : undefined}
+                >
+                  <Icon size={20} aria-hidden="true" />
+                  <span>{label}</span>
+                  {soon && <span className="av-nav-soon">Sắp có</span>}
+                </NavLink>
+              ))}
+            </div>
+          ))}
+        </nav>
+        <div className="av-user-box">
+          <span className="av-avatar" aria-hidden="true">{initials(user?.fullName)}</span>
+          <div className="av-user-meta">
+            <div className="av-user-name" title={user?.email}>{user?.fullName || user?.email}</div>
+            <div className="av-user-role">{user?.email}</div>
+          </div>
+          <button type="button" className="av-icon-btn" onClick={onLogout} aria-label="Đăng xuất" title="Đăng xuất">
+            <LogOut size={20} />
+          </button>
+        </div>
+      </aside>
+      <div className={`av-backdrop ${open ? 'is-open' : ''}`} onClick={() => setOpenPath(null)} aria-hidden="true" />
+      <div className="av-main">
+        <header className="av-topbar">
+          <button type="button" className="av-icon-btn" onClick={() => setOpenPath(location.pathname)} aria-label="Mở menu">
+            <Menu size={22} />
+          </button>
+          <Logo subtitle={roleLabel(role)} />
+        </header>
+        <main className="av-content">
+          <Outlet />
+        </main>
+      </div>
+    </div>
+  )
+}

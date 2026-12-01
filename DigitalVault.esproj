@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.VisualStudio.JavaScript.Sdk/1.0.6537497">
+  <PropertyGroup>
+    <!-- F5 / Start trong Visual Studio chạy lệnh này (Vite dev server, http://localhost:50808) -->
+    <StartupCommand>npm run dev</StartupCommand>
+    <!-- Test Explorer của VS đọc test Vitest trong src\ -->
+    <JavaScriptTestRoot>src\</JavaScriptTestRoot>
+    <JavaScriptTestFramework>Vitest</JavaScriptTestFramework>
+    <!-- Build trong VS không chạy "npm run build" (tránh chậm); muốn bản production thì chạy npm run build -->
+    <ShouldRunBuildScript>false</ShouldRunBuildScript>
+    <BuildOutputFolder>$(MSBuildProjectDirectory)\dist</BuildOutputFolder>
+  </PropertyGroup>
+</Project>

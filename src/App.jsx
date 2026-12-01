@@ -1,0 +1,43 @@
+import { Navigate, Route, Routes } from 'react-router-dom'
+import PortalLayout from './components/layout/PortalLayout'
+import ProtectedRoute from './components/routing/ProtectedRoute'
+import { PORTALS, portalItems } from './config/portals'
+import LandingPage from './pages/LandingPage'
+import PlaceholderPage from './pages/common/PlaceholderPage'
+import { ROLE_INFO } from './utils/roleRoutes'
+
+// Trang thật thay cho placeholder: { [role]: { [path]: <Component /> } }. Thêm dần khi làm từng màn hình.
+const PAGES = {}
+
+export default function App() {
+  return (
+    <Routes>
+      <Route path="/" element={<LandingPage />} />
+      {Object.keys(PORTALS).map((role) => {
+        const { prefix, home } = ROLE_INFO[role]
+        return (
+          <Route
+            key={role}
+            path={prefix}
+            element={(
+              <ProtectedRoute role={role}>
+                <PortalLayout role={role} />
+              </ProtectedRoute>
+            )}
+          >
+            <Route index element={<Navigate to={home} replace />} />
+            {portalItems(role).map((item) => (
+              <Route
+                key={item.path}
+                path={item.path}
+                element={PAGES[role]?.[item.path] ?? <PlaceholderPage title={item.label} />}
+              />
+            ))}
+            <Route path="*" element={<Navigate to={home} replace />} />
+          </Route>
+        )
+      })}
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  )
+}
