@@ -1,10 +1,26 @@
+# Thư viện & bản build
 node_modules
 dist
 coverage
-.env
-.env.local
-*.log
 obj
 bin
+
+# Biến môi trường thật (chỉ commit .env.example)
+.env
+.env.local
+.env.*.local
+
+# Log
+*.log
+npm-debug.log*
+
+# Cấu hình riêng của từng máy / công cụ
 .vs
 *.user
+.claude
+
+# Ghi chú cá nhân
+note.md
+.idea
+.DS_Store
+Thumbs.db
