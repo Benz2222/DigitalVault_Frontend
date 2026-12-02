@@ -3,6 +3,8 @@ import PortalLayout from './components/layout/PortalLayout'
 import ProtectedRoute from './components/routing/ProtectedRoute'
 import { PORTALS, portalItems } from './config/portals'
 import LandingPage from './pages/LandingPage'
+import LoginPage from './pages/auth/LoginPage'
+import RegisterPage from './pages/auth/RegisterPage'
 import PlaceholderPage from './pages/common/PlaceholderPage'
 import { ROLE_INFO } from './utils/roleRoutes'
 
@@ -13,6 +15,8 @@ export default function App() {
   return (
     <Routes>
       <Route path="/" element={<LandingPage />} />
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/register" element={<RegisterPage />} />
       {Object.keys(PORTALS).map((role) => {
         const { prefix, home } = ROLE_INFO[role]
         return (

@@ -10,9 +10,9 @@ export default function ProtectedRoute({ role, children }) {
 
   if (status === 'checking') return <LoadingScreen />
   if (status !== 'authenticated') {
-    // Người dùng tự đăng xuất → về trang chủ sạch. Chưa đăng nhập/hết phiên → nhớ trang để quay lại sau khi đăng nhập.
+    // Người dùng tự đăng xuất → về trang chủ sạch. Chưa đăng nhập/hết phiên → trang đăng nhập, nhớ trang để quay lại.
     if (endReason === 'logout') return <Navigate to="/" replace />
-    return <Navigate to="/" replace state={{ from: location.pathname + location.search }} />
+    return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />
   }
   if (role && !user?.roles?.includes(role)) {
     return (

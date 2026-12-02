@@ -6,12 +6,12 @@ import { saveTokens } from '../utils/tokenStorage'
 
 const PASSWORD = 'Owner@123456'
 
-/** Mở hộp đăng nhập từ menu trên cùng (nếu chưa mở) và trả về form. */
+/** Sang trang đăng nhập bằng nút trên menu (nếu chưa ở đó) và trả về form. */
 async function openLogin(user) {
   const existing = screen.queryByRole('form', { name: 'Đăng nhập' })
   if (existing) return existing
   const banner = await screen.findByRole('banner')
-  await user.click(within(banner).getByRole('button', { name: 'Đăng nhập' }))
+  await user.click(within(banner).getByRole('link', { name: 'Đăng nhập' }))
   return screen.findByRole('form', { name: 'Đăng nhập' })
 }
 
@@ -60,15 +60,18 @@ describe('Đăng nhập', () => {
     const user = userEvent.setup()
     renderApp('/')
     await fillLogin(user, 'owner@example.com', PASSWORD)
-    const dialog = await screen.findByRole('dialog')
-    const codeInput = within(dialog).getByLabelText('Mã xác thực')
+    // Bước 2FA hiện ngay trong trang, không còn hộp thoại.
+    const form = await screen.findByRole('form', { name: 'Xác thực hai lớp' })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(location()).toBe('/login')
+    const codeInput = within(form).getByLabelText('Mã xác thực')
     await user.type(codeInput, '000000')
-    await user.click(within(dialog).getByRole('button', { name: 'Xác nhận' }))
-    expect(await within(dialog).findByText(/không đúng hoặc đã hết hạn/)).toBeInTheDocument()
+    await user.click(within(form).getByRole('button', { name: 'Xác nhận' }))
+    expect(await within(form).findByText(/không đúng hoặc đã hết hạn/)).toBeInTheDocument()
 
     await user.clear(codeInput)
     await user.type(codeInput, '123456')
-    await user.click(within(dialog).getByRole('button', { name: 'Xác nhận' }))
+    await user.click(within(form).getByRole('button', { name: 'Xác nhận' }))
     await waitFor(() => expect(location()).toBe('/owner/assets'))
   })
 
@@ -108,10 +111,10 @@ describe('Đăng nhập', () => {
 })
 
 describe('Phân quyền & phiên', () => {
-  it('protected_NotLoggedIn_RedirectsToLandingThenBackAfterLogin', async () => {
+  it('protected_NotLoggedIn_RedirectsToLoginPageThenBackAfterLogin', async () => {
     const user = userEvent.setup()
     renderApp('/executor/history')
-    await waitFor(() => expect(location()).toBe('/'))
+    await waitFor(() => expect(location()).toBe('/login'))
     await fillLogin(user, 'executor@example.com', PASSWORD)
     await waitFor(() => expect(location()).toBe('/executor/history'))
   })
@@ -126,10 +129,10 @@ describe('Phân quyền & phiên', () => {
     expect(await screen.findByText('Bạn không có quyền truy cập khu vực này')).toBeInTheDocument()
   })
 
-  it('session_InvalidStoredToken_ClearedAndBackToLanding', async () => {
+  it('session_InvalidStoredToken_ClearedAndSentToLogin', async () => {
     saveTokens({ userId: 1, roles: ['Owner'], accessToken: 'hong', refreshToken: 'hong' })
     renderApp('/owner/assets')
-    await waitFor(() => expect(location()).toBe('/'))
+    await waitFor(() => expect(location()).toBe('/login'))
     expect(window.sessionStorage.getItem('aeterna.session')).toBeNull()
   })
 
@@ -139,49 +142,92 @@ describe('Phân quyền & phiên', () => {
   })
 })
 
-describe('Đăng ký', () => {
-  async function openRegister(user) {
+describe('Trang đăng nhập / đăng ký', () => {
+  it('landingHeader_HasLoginAndCreateAccountButtons', async () => {
+    const user = userEvent.setup()
     renderApp('/')
-    await openLogin(user)
-    await user.click(await screen.findByRole('button', { name: 'Tạo tài khoản mới' }))
-    return screen.findByRole('dialog')
+    const banner = await screen.findByRole('banner')
+    expect(within(banner).getByRole('link', { name: 'Đăng nhập' })).toBeInTheDocument()
+    await user.click(within(banner).getByRole('link', { name: 'Tạo tài khoản' }))
+    await waitFor(() => expect(location()).toBe('/register'))
+    expect(screen.getByRole('form', { name: 'Đăng ký' })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('loginPage_LinkToRegisterAndBack', async () => {
+    const user = userEvent.setup()
+    renderApp('/login')
+    await user.click(await screen.findByRole('link', { name: 'Tạo tài khoản mới' }))
+    await waitFor(() => expect(location()).toBe('/register'))
+    const page = screen.getByRole('main')
+    await user.click(within(page).getByRole('link', { name: 'Đăng nhập' }))
+    await waitFor(() => expect(location()).toBe('/login'))
+  })
+
+  it('footerForgotPassword_OpensLoginPageWithForgotDialog', async () => {
+    const user = userEvent.setup()
+    renderApp('/')
+    await user.click(await screen.findByRole('link', { name: 'Quên mật khẩu' }))
+    await waitFor(() => expect(location()).toBe('/login'))
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Lấy lại mật khẩu')
+  })
+
+  it.each([
+    ['/login', 'Tiếp tục với Google'],
+    ['/register', 'Đăng ký với Google'],
+  ])('googleButton_On%s_ShowsInDevelopmentNoticeAndStays', async (path, label) => {
+    const user = userEvent.setup()
+    renderApp(path)
+    await user.click(await screen.findByRole('button', { name: label }))
+    expect(await screen.findByText(/Đăng nhập bằng Google đang được phát triển/)).toBeInTheDocument()
+    expect(location()).toBe(path)
+  })
+})
+
+describe('Đăng ký', () => {
+  async function openRegister() {
+    renderApp('/register')
+    await screen.findByRole('form', { name: 'Đăng ký' })
+    return screen.getByRole('main')
   }
 
   it('register_InvalidInputs_ShowsFieldErrors', async () => {
     const user = userEvent.setup()
-    const dialog = await openRegister(user)
-    await user.type(within(dialog).getByLabelText(/^Mật khẩu/), 'ngan')
-    await user.click(within(dialog).getByRole('button', { name: /Thông tin thêm/ }))
-    await user.type(within(dialog).getByLabelText('Số CCCD'), '123')
-    await user.click(within(dialog).getByRole('button', { name: 'Tiếp tục' }))
-    expect(within(dialog).getByText('Vui lòng nhập họ tên.')).toBeInTheDocument()
-    expect(within(dialog).getByText(/tối thiểu 12 ký tự/)).toBeInTheDocument()
-    expect(within(dialog).getByText('CCCD phải gồm đúng 12 chữ số.')).toBeInTheDocument()
-    expect(within(dialog).getByText('Bạn cần đồng ý với điều khoản sử dụng.')).toBeInTheDocument()
+    const page = await openRegister()
+    await user.type(within(page).getByLabelText(/^Mật khẩu/), 'ngan')
+    await user.click(within(page).getByRole('button', { name: /Thông tin thêm/ }))
+    await user.type(within(page).getByLabelText('Số CCCD'), '123')
+    await user.click(within(page).getByRole('button', { name: 'Tiếp tục' }))
+    expect(within(page).getByText('Vui lòng nhập họ tên.')).toBeInTheDocument()
+    expect(within(page).getByText(/tối thiểu 12 ký tự/)).toBeInTheDocument()
+    expect(within(page).getByText('CCCD phải gồm đúng 12 chữ số.')).toBeInTheDocument()
+    expect(within(page).getByText('Bạn cần đồng ý với điều khoản sử dụng.')).toBeInTheDocument()
   })
 
-  async function fillRegister(user, dialog, email) {
-    await user.type(within(dialog).getByLabelText(/^Họ và tên/), 'Người Mới')
-    await user.type(within(dialog).getByLabelText(/^Email/), email)
-    await user.type(within(dialog).getByLabelText(/^Mật khẩu/), PASSWORD)
-    await user.type(within(dialog).getByLabelText(/^Nhập lại mật khẩu/), PASSWORD)
-    await user.click(within(dialog).getByRole('checkbox'))
-    await user.click(within(dialog).getByRole('button', { name: 'Tiếp tục' }))
+  async function fillRegister(user, page, email) {
+    await user.type(within(page).getByLabelText(/^Họ và tên/), 'Người Mới')
+    await user.type(within(page).getByLabelText(/^Email/), email)
+    await user.type(within(page).getByLabelText(/^Mật khẩu/), PASSWORD)
+    await user.type(within(page).getByLabelText(/^Nhập lại mật khẩu/), PASSWORD)
+    await user.click(within(page).getByRole('checkbox'))
+    await user.click(within(page).getByRole('button', { name: 'Tiếp tục' }))
   }
 
   it('register_DuplicateEmail_Shows409Message', async () => {
     const user = userEvent.setup()
-    const dialog = await openRegister(user)
-    await fillRegister(user, dialog, 'owner@example.com')
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Email này đã được sử dụng.')
+    const page = await openRegister()
+    await fillRegister(user, page, 'owner@example.com')
+    expect(await within(page).findByRole('alert')).toHaveTextContent('Email này đã được sử dụng.')
   })
 
-  it('register_ValidWithOtp_CreatesAccountThatCanLogin', async () => {
+  it('register_ValidWithOtp_GoesToLoginPageAndCanLogin', async () => {
     const user = userEvent.setup()
-    const dialog = await openRegister(user)
-    await fillRegister(user, dialog, 'moi@example.com')
-    await user.type(await within(dialog).findByLabelText('Mã xác nhận'), '123456')
-    await user.click(within(dialog).getByRole('button', { name: 'Tạo tài khoản' }))
+    const page = await openRegister()
+    await fillRegister(user, page, 'moi@example.com')
+    expect(await within(page).findByRole('listitem', { current: 'step' })).toHaveTextContent('Xác nhận email')
+    await user.type(await within(page).findByLabelText('Mã xác nhận'), '123456')
+    await user.click(within(page).getByRole('button', { name: 'Tạo tài khoản' }))
+    await waitFor(() => expect(location()).toBe('/login'))
     expect(await screen.findByText(/Tạo tài khoản moi@example.com thành công/)).toBeInTheDocument()
 
     await fillLogin(user, 'moi@example.com', PASSWORD)

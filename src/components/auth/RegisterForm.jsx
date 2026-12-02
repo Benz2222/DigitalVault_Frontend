@@ -7,16 +7,18 @@ import {
   validateIdentityNumber, validateNewPassword, validateOtp, validatePhone,
 } from '../../utils/validators'
 import Alert from '../common/Alert'
-import AvModal from '../common/AvModal'
 import TextField from '../common/TextField'
 import PasswordRules from './PasswordRules'
 
 const EMPTY = { fullName: '', email: '', phone: '', identityNumber: '', password: '', confirmPassword: '', agree: false }
 const REGISTER_ERRORS = { 409: 'Email này đã được sử dụng.' }
 
-/** Đăng ký 2 bước: register/request (gửi OTP) → register/confirm. */
-export default function RegisterModal({ show, onHide, onRegistered }) {
-  const [step, setStep] = useState(1)
+/**
+ * Đăng ký 2 bước: register/request (gửi OTP) → register/confirm.
+ * onStepChange(step) để trang hiển thị bước hiện tại; onRegistered(user) khi tạo xong.
+ */
+export default function RegisterForm({ onStepChange, onRegistered }) {
+  const [step, setStepState] = useState(1)
   const [form, setForm] = useState(EMPTY)
   const [showMore, setShowMore] = useState(false)
   const [errors, setErrors] = useState({})
@@ -25,19 +27,9 @@ export default function RegisterModal({ show, onHide, onRegistered }) {
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
 
-  const reset = () => {
-    setStep(1)
-    setForm(EMPTY)
-    setShowMore(false)
-    setErrors({})
-    setServerError('')
-    setChallenge(null)
-    setCode('')
-  }
-
-  const close = () => {
-    reset()
-    onHide?.()
+  const setStep = (n) => {
+    setStepState(n)
+    onStepChange?.(n)
   }
 
   const set = (field) => (e) => {
@@ -82,7 +74,6 @@ export default function RegisterModal({ show, onHide, onRegistered }) {
     setBusy(true)
     try {
       const created = await authApi.confirmRegister(challenge.challengeId, code.trim())
-      reset()
       onRegistered?.(created)
     } catch (err) {
       setServerError(translateApiError(err, { ...REGISTER_ERRORS, 400: 'Mã không đúng hoặc đã hết hạn.' }))
@@ -105,17 +96,7 @@ export default function RegisterModal({ show, onHide, onRegistered }) {
   }
 
   return (
-    <AvModal
-      show={show}
-      onHide={close}
-      title="Tạo tài khoản"
-      subtitle={step === 1 ? 'Chỉ mất khoảng 1 phút.' : `Nhập mã gồm 6 chữ số vừa gửi tới ${form.email.trim()}.`}
-    >
-      <div className="av-step-label">Bước {step}/2: {step === 1 ? 'Thông tin tài khoản' : 'Xác nhận email'}</div>
-      <div className="av-steps" aria-hidden="true">
-        <span className="is-done" />
-        <span className={step === 2 ? 'is-done' : ''} />
-      </div>
+    <>
       <Alert>{serverError}</Alert>
 
       {step === 1 ? (
@@ -151,13 +132,11 @@ export default function RegisterModal({ show, onHide, onRegistered }) {
             <span>Tôi đồng ý với điều khoản sử dụng và chính sách bảo mật.</span>
           </label>
           {errors.agree && <div className="av-error">{errors.agree}</div>}
-          <div className="av-actions mt-4">
-            <button type="button" className="av-ghost-btn" onClick={close}>Huỷ</button>
-            <button type="submit" className="av-btn" disabled={busy}>{busy ? 'Đang gửi mã…' : 'Tiếp tục'}</button>
-          </div>
+          <button type="submit" className="av-btn is-block mt-4" disabled={busy}>{busy ? 'Đang gửi mã…' : 'Tiếp tục'}</button>
         </form>
       ) : (
         <form onSubmit={submitOtp} noValidate aria-label="Xác nhận OTP đăng ký">
+          <p className="av-muted">Nhập mã gồm 6 chữ số vừa gửi tới <b>{form.email.trim()}</b>.</p>
           <TextField label="Mã xác nhận" inputMode="numeric" autoComplete="one-time-code" maxLength={8}
             placeholder="------" inputClassName="is-otp" value={code} error={errors.code} autoFocus
             onChange={(e) => {
@@ -174,6 +153,6 @@ export default function RegisterModal({ show, onHide, onRegistered }) {
           </div>
         </form>
       )}
-    </AvModal>
+    </>
   )
 }

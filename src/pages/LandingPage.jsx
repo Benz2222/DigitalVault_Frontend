@@ -1,15 +1,13 @@
-import { useRef, useState } from 'react'
-import { Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { useEffect, useRef } from 'react'
+import { Link, Navigate, useLocation } from 'react-router-dom'
 import {
-  ArrowRight, Bell, FileSignature, HeartPulse, KeyRound, Lock, Plus, Scale, ShieldCheck, Users,
+  ArrowRight, Bell, FileSignature, Gift, HeartPulse, KeyRound, Lock, Plus, Scale, Settings, ShieldCheck,
+  UserCheck, UserRound, Users,
 } from 'lucide-react'
-import ForgotPasswordModal from '../components/auth/ForgotPasswordModal'
-import LoginModal from '../components/auth/LoginModal'
-import RegisterModal from '../components/auth/RegisterModal'
-import TwoFactorModal from '../components/auth/TwoFactorModal'
 import LoadingScreen from '../components/common/LoadingScreen'
 import HeroDecor from '../components/landing/HeroDecor'
-import Logo from '../components/common/Logo'
+import LandingFooter from '../components/landing/LandingFooter'
+import SiteHeader from '../components/landing/SiteHeader'
 import { useAuth } from '../hooks/useAuth'
 import { useScrollReveal } from '../hooks/useScrollReveal'
 import { homePathFor } from '../utils/roleRoutes'
@@ -29,6 +27,23 @@ const FEATURES = [
   { icon: FileSignature, title: 'Chữ ký số', text: 'Mọi bước nộp, duyệt và nhận tài sản đều có chữ ký số.' },
   { icon: Users, title: 'Nhiều người thụ hưởng', text: 'Chia tài sản theo tỷ lệ phần trăm rõ ràng cho từng người.' },
   { icon: Bell, title: 'Thông báo từng bước', text: 'Các bên được báo khi hồ sơ chuyển trạng thái.' },
+]
+
+const ROLES = [
+  { icon: UserRound, title: 'Chủ sở hữu', text: 'Tạo kho, thêm tài sản, chọn người thụ hưởng và điểm danh định kỳ.' },
+  { icon: UserCheck, title: 'Người thi hành', text: 'Nhận hồ sơ, nộp giấy tờ và lo thủ tục bàn giao thay chủ sở hữu.' },
+  { icon: Scale, title: 'Người thẩm định', text: 'Xem xét hồ sơ độc lập, duyệt, từ chối hoặc yêu cầu bổ sung.' },
+  { icon: Gift, title: 'Người thụ hưởng', text: 'Xác thực bằng mã OTP, theo dõi tiến trình và xác nhận đã nhận tài sản.' },
+  { icon: Settings, title: 'Quản trị viên', text: 'Quản lý người dùng, gói dịch vụ và theo dõi nhật ký toàn hệ thống.' },
+]
+
+const LIFECYCLE = [
+  { title: 'Tạo hồ sơ', who: 'Chủ sở hữu hoặc người thi hành' },
+  { title: 'Tiếp nhận', who: 'Người thi hành' },
+  { title: 'Nộp bằng chứng', who: 'Người thi hành' },
+  { title: 'Thẩm định pháp lý', who: 'Người thẩm định' },
+  { title: 'Bàn giao', who: 'Người thi hành' },
+  { title: 'Xác nhận đã nhận', who: 'Người thụ hưởng' },
 ]
 
 const FAQS = [
@@ -52,44 +67,24 @@ const FAQS = [
 
 export default function LandingPage() {
   const { status, user } = useAuth()
-  const navigate = useNavigate()
-  const location = useLocation()
-  const from = location.state?.from
-  // Bị chặn ở trang cần đăng nhập → mở sẵn hộp đăng nhập.
-  const [modal, setModal] = useState(from ? 'login' : null) // 'login' | 'register' | 'forgot' | '2fa'
-  const [challenge, setChallenge] = useState(null)
-  const [challengeEmail, setChallengeEmail] = useState('')
-  const [notice, setNotice] = useState('')
+  const { hash } = useLocation()
   const mainRef = useRef(null)
   useScrollReveal(mainRef, status)
 
-  if (status === 'checking') return <LoadingScreen />
-  if (status === 'authenticated' && (modal === null || modal === 'login')) {
-    return <Navigate to={homePathFor(user.roles, { from, preferredRole: getPortalPreference() })} replace />
-  }
+  // Đến từ trang khác với /#muc → cuộn tới mục đó khi trang đã hiển thị.
+  useEffect(() => {
+    if (status !== 'anonymous' || !hash) return
+    document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView?.()
+  }, [hash, status])
 
-  const goHome = (u) => {
-    setModal(null)
-    navigate(homePathFor(u.roles, { from, preferredRole: getPortalPreference() }), { replace: true })
-  }
-  const openLogin = () => {
-    setNotice('')
-    setModal('login')
+  if (status === 'checking') return <LoadingScreen />
+  if (status === 'authenticated') {
+    return <Navigate to={homePathFor(user.roles, { preferredRole: getPortalPreference() })} replace />
   }
 
   return (
     <div className="av-landing">
-      <header className="av-nav">
-        <div className="av-nav-inner">
-          <Logo />
-          <nav className="av-nav-links" aria-label="Mục lục trang">
-            <a href="#cach-hoat-dong">Cách hoạt động</a>
-            <a href="#tinh-nang">Tính năng</a>
-            <a href="#hoi-dap">Hỏi đáp</a>
-          </nav>
-          <button type="button" className="av-btn is-sm" onClick={openLogin}>Đăng nhập</button>
-        </div>
-      </header>
+      <SiteHeader onLanding />
 
       <main ref={mainRef}>
         <section className="av-hero" aria-labelledby="hero-title">
@@ -103,9 +98,9 @@ export default function LandingPage() {
             {' '}<strong>khi bạn không còn điểm danh.</strong>
           </p>
           <div className="av-hero-cta">
-            <button type="button" className="av-btn is-lg" onClick={() => setModal('register')}>
+            <Link className="av-btn is-lg" to="/register">
               Bắt đầu miễn phí <ArrowRight size={18} aria-hidden="true" />
-            </button>
+            </Link>
             <a className="av-ghost-btn is-lg" href="#cach-hoat-dong">Xem cách hoạt động</a>
           </div>
           <ul className="av-trust">
@@ -161,6 +156,50 @@ export default function LandingPage() {
           </div>
         </section>
 
+        <section id="vai-tro" className="av-section is-muted" aria-labelledby="roles-title">
+          <div className="av-container">
+            <div className="av-narrow av-reveal">
+              <p className="av-kicker">Vai trò</p>
+              <h2 id="roles-title" className="av-section-heading">Mỗi người một việc rõ ràng</h2>
+              <p className="av-section-lead">Năm vai trò phối hợp để tài sản được bàn giao đúng người, đúng thủ tục.</p>
+            </div>
+            <ul className="av-role-grid list-unstyled mb-0">
+              {ROLES.map(({ icon: Icon, title, text }, i) => (
+                <li className="av-card av-reveal" key={title} style={{ '--delay': `${i * 90}ms` }}>
+                  <span className="av-icon-tile"><Icon size={20} aria-hidden="true" /></span>
+                  <h3>{title}</h3>
+                  <p>{text}</p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        <section id="vong-doi" className="av-section" aria-labelledby="lifecycle-title">
+          <div className="av-container">
+            <div className="av-narrow av-reveal">
+              <p className="av-kicker">Vòng đời hồ sơ</p>
+              <h2 id="lifecycle-title" className="av-section-heading">Hồ sơ bàn giao đi qua từng bước</h2>
+              <p className="av-section-lead">Mỗi bước đều được ghi nhật ký và có chữ ký số, nên luôn biết hồ sơ đang ở đâu.</p>
+            </div>
+            <ol className="av-lifecycle list-unstyled mb-0">
+              {LIFECYCLE.map(({ title, who }, i) => (
+                <li className="av-reveal" key={title} style={{ '--delay': `${i * 90}ms` }}>
+                  <span className="av-step-no" aria-hidden="true">{i + 1}</span>
+                  <div>
+                    <strong>{title}</strong>
+                    <span>{who}</span>
+                  </div>
+                </li>
+              ))}
+            </ol>
+            <p className="av-lifecycle-note av-reveal">
+              Nếu hồ sơ bị từ chối hoặc cần bổ sung, người thi hành nộp thêm giấy tờ và gửi lại.
+              Chủ sở hữu có thể hủy hồ sơ khi hồ sơ chưa được duyệt.
+            </p>
+          </div>
+        </section>
+
         <section id="hoi-dap" className="av-section is-muted" aria-labelledby="faq-title">
           <div className="av-narrow av-reveal">
             <p className="av-kicker">Hỏi đáp</p>
@@ -180,56 +219,14 @@ export default function LandingPage() {
           <div className="av-cta-band av-reveal">
             <h2>Thiết lập kho di sản trong vài phút</h2>
             <p>Miễn phí để bắt đầu. Bạn có thể thay đổi mọi thứ bất cứ lúc nào.</p>
-            <button type="button" className="av-btn is-lg" onClick={() => setModal('register')}>
+            <Link className="av-btn is-lg" to="/register">
               Tạo tài khoản <ArrowRight size={18} aria-hidden="true" />
-            </button>
+            </Link>
           </div>
         </section>
       </main>
 
-      <footer className="av-landing-footer">
-        <div className="av-container">
-          <Logo />
-          <span>© {new Date().getFullYear()} AeternaVault</span>
-        </div>
-      </footer>
-
-      <LoginModal
-        show={modal === 'login'}
-        onHide={() => setModal(null)}
-        notice={notice}
-        onSuccess={goHome}
-        onChallenge={(c, email) => {
-          setChallenge(c)
-          setChallengeEmail(email)
-          setModal('2fa')
-        }}
-        onForgot={() => setModal('forgot')}
-        onRegister={() => setModal('register')}
-      />
-      <TwoFactorModal
-        show={modal === '2fa'}
-        challenge={challenge}
-        email={challengeEmail}
-        onHide={() => setModal(null)}
-        onSuccess={goHome}
-      />
-      <RegisterModal
-        show={modal === 'register'}
-        onHide={() => setModal(null)}
-        onRegistered={(u) => {
-          setNotice(`Tạo tài khoản ${u.email} thành công. Mời bạn đăng nhập.`)
-          setModal('login')
-        }}
-      />
-      <ForgotPasswordModal
-        show={modal === 'forgot'}
-        onHide={() => setModal(null)}
-        onDone={() => {
-          setNotice('Đã đổi mật khẩu. Mời bạn đăng nhập bằng mật khẩu mới.')
-          setModal('login')
-        }}
-      />
+      <LandingFooter />
     </div>
   )
 }

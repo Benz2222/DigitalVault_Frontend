@@ -1,17 +1,20 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Lock, Mail } from 'lucide-react'
 import { useAuth } from '../../hooks/useAuth'
 import { translateApiError } from '../../utils/apiErrors'
 import { collectErrors, validateEmail, validateLoginPassword } from '../../utils/validators'
 import Alert from '../common/Alert'
 import TextField from '../common/TextField'
+import GoogleButton from './GoogleButton'
 
 const LOGIN_ERRORS = { 401: 'Email hoặc mật khẩu không đúng.' }
 
 /**
- * onSuccess(user) khi vào thẳng; onChallenge(challenge, email) khi BE yêu cầu 2FA (202).
+ * Vào thẳng: AuthContext chuyển sang "authenticated", trang đăng nhập tự điều hướng.
+ * onChallenge(challenge, email) khi BE yêu cầu 2FA (202).
  */
-export default function LoginForm({ onSuccess, onChallenge, onForgot, onRegister }) {
+export default function LoginForm({ onChallenge, onForgot }) {
   const { login } = useAuth()
   const [form, setForm] = useState({ email: '', password: '' })
   const [errors, setErrors] = useState({})
@@ -36,10 +39,8 @@ export default function LoginForm({ onSuccess, onChallenge, onForgot, onRegister
     try {
       const result = await login(form.email, form.password)
       if (result.challenge) onChallenge?.(result.challenge, form.email.trim())
-      else onSuccess?.(result.user)
     } catch (err) {
       setServerError(translateApiError(err, LOGIN_ERRORS))
-    } finally {
       setSubmitting(false)
     }
   }
@@ -73,10 +74,10 @@ export default function LoginForm({ onSuccess, onChallenge, onForgot, onRegister
       <button type="submit" className="av-btn is-block" disabled={submitting}>
         {submitting ? 'Đang đăng nhập…' : 'Đăng nhập'}
       </button>
+      <GoogleButton label="Tiếp tục với Google" />
       <div className="av-divider" />
       <p className="text-center av-muted mb-0">
-        Chưa có tài khoản?{' '}
-        <button type="button" className="av-link-btn" onClick={onRegister}>Tạo tài khoản mới</button>
+        Chưa có tài khoản? <Link className="av-link-btn" to="/register">Tạo tài khoản mới</Link>
       </p>
     </form>
   )
