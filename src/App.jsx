@@ -3,11 +3,31 @@ import PortalLayout from './components/layout/PortalLayout'
 import ProtectedRoute from './components/routing/ProtectedRoute'
 import { PORTALS, portalItems } from './config/portals'
 import LandingPage from './pages/LandingPage'
+import NotificationsPage from './pages/common/NotificationsPage'
 import PlaceholderPage from './pages/common/PlaceholderPage'
 import { ROLE_INFO } from './utils/roleRoutes'
 
-// Trang thật thay cho placeholder: { [role]: { [path]: <Component /> } }. Thêm dần khi làm từng màn hình.
-const PAGES = {}
+// Trang thật gắn theo mục menu của từng vai trò.
+const PAGES = {
+  Owner: {
+    notifications: <NotificationsPage role="Owner" />,
+  },
+  Executor: {
+    mailbox: <NotificationsPage role="Executor" />,
+  },
+  LegalVerifier: {
+    notifications: <NotificationsPage role="LegalVerifier" />,
+  },
+  Beneficiary: {
+    notifications: <NotificationsPage role="Beneficiary" />,
+  },
+  Admin: {
+    notifications: <NotificationsPage role="Admin" />,
+  },
+}
+
+// Đường dẫn chi tiết mở rộng theo từng vai trò (vd: orders/:caseId, cases/:caseId).
+const EXTRA_ROUTES = {}
 
 export default function App() {
   return (
@@ -32,6 +52,9 @@ export default function App() {
                 path={item.path}
                 element={PAGES[role]?.[item.path] ?? <PlaceholderPage title={item.label} />}
               />
+            ))}
+            {(EXTRA_ROUTES[role] ?? []).map((route) => (
+              <Route key={route.path} path={route.path} element={route.element} />
             ))}
             <Route path="*" element={<Navigate to={home} replace />} />
           </Route>
