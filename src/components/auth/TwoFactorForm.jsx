@@ -2,19 +2,17 @@ import { useState } from 'react'
 import * as authApi from '../../callapi/authApi'
 import { useAuth } from '../../hooks/useAuth'
 import { translateApiError } from '../../utils/apiErrors'
+import { isAppMethod } from '../../utils/twoFactor'
 import { validateOtp } from '../../utils/validators'
 import Alert from '../common/Alert'
 import TextField from '../common/TextField'
 
-const TWO_FA_ERRORS = { 400: 'Mã không đúng hoặc đã hết hạn. Hãy thử lại hoặc bấm "Gửi lại mã".' }
-
 /**
  * Bước nhập mã 2FA ngay trong thẻ đăng nhập.
- * challenge: LoginChallengeDto { challengeId, method, expiresAt }. Đăng nhập xong AuthContext tự chuyển trang.
+ * challenge: TwoFactorChallengeResponse { challengeId, method }. Đăng nhập xong AuthContext tự chuyển trang.
  */
 export default function TwoFactorForm({ challenge, onBack }) {
   const { verifyTwoFactor } = useAuth()
-  const [current, setCurrent] = useState(challenge)
   const [code, setCode] = useState('')
   const [error, setError] = useState('')
   const [info, setInfo] = useState('')
@@ -28,9 +26,9 @@ export default function TwoFactorForm({ challenge, onBack }) {
     if (msg) return
     setBusy(true)
     try {
-      await verifyTwoFactor(current.challengeId, code)
+      await verifyTwoFactor(challenge.challengeId, code)
     } catch (err) {
-      setError(translateApiError(err, TWO_FA_ERRORS))
+      setError(translateApiError(err))
       setBusy(false)
     }
   }
@@ -39,7 +37,7 @@ export default function TwoFactorForm({ challenge, onBack }) {
     setBusy(true)
     setError('')
     try {
-      setCurrent(await authApi.resendTwoFactor(current.challengeId))
+      await authApi.resendTwoFactor(challenge.challengeId)
       setInfo('Đã gửi mã mới tới email của bạn.')
     } catch (err) {
       setError(translateApiError(err))
@@ -70,9 +68,13 @@ export default function TwoFactorForm({ challenge, onBack }) {
         {busy ? 'Đang kiểm tra…' : 'Xác nhận'}
       </button>
       <p className="text-center av-muted mt-3 mb-0">
-        Chưa nhận được mã?{' '}
-        <button type="button" className="av-link-btn" onClick={onResend} disabled={busy}>Gửi lại mã</button>
-        {' · '}
+        {!isAppMethod(challenge.method) && (
+          <>
+            Chưa nhận được mã?{' '}
+            <button type="button" className="av-link-btn" onClick={onResend} disabled={busy}>Gửi lại mã</button>
+            {' · '}
+          </>
+        )}
         <button type="button" className="av-link-btn" onClick={onBack} disabled={busy}>Dùng tài khoản khác</button>
       </p>
     </form>

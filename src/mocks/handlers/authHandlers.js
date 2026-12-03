@@ -1,173 +1,175 @@
 import { http, HttpResponse } from 'msw'
 import { DEMO_OTP, db, persist, randomId } from '../db'
-import { jsonError as error, userFromRequest } from '../helpers'
+import { userFromRequest } from '../helpers'
 
-// Mô phỏng các endpoint tag Auth theo đúng hình dạng DTO trong swagger.
-const API = '*/api/auth'
+// Giả lập tag Auth + GET /me của BE /api/v1, đúng hình dạng DTO và ProblemDetails (có `code`) BE trả thật.
+const API = '*/api/v1'
 const CHALLENGE_TTL_MS = 5 * 60 * 1000
+
+function problem(status, code, detail, errors) {
+  return HttpResponse.json(
+    { title: detail, status, detail, code, ...(errors ? { errors } : {}) },
+    { status },
+  )
+}
+
+const validation = (errors) => problem(400, 'VALIDATION_FAILED', 'One or more validation errors occurred.', errors)
+
+function passwordErrors(password) {
+  const out = []
+  const v = password ?? ''
+  if (v.length < 20 || v.length > 128) out.push('Password must be 20-128 characters long.')
+  if (!/\p{L}/u.test(v) || !/\d/.test(v)) out.push('Password must contain at least one letter and one digit.')
+  return out
+}
+
+const findByEmail = (email) =>
+  db().users.find((u) => u.email.toLowerCase() === String(email || '').trim().toLowerCase())
+
+const toUserDto = (u) => ({ id: u.id, fullName: u.fullName, email: u.email, roles: u.roles })
 
 function issueTokens(user) {
   const d = db()
-  const accessToken = `mock-access-${user.userId}-${randomId(12)}`
-  const refreshToken = `mock-refresh-${user.userId}-${randomId(12)}`
-  d.accessTokens[accessToken] = user.userId
-  d.refreshTokens[refreshToken] = user.userId
+  const accessToken = `mock-access-${user.id}-${randomId(12)}`
+  const refreshToken = `mock-refresh-${user.id}-${randomId(12)}`
+  d.accessTokens[accessToken] = user.id
+  d.refreshTokens[refreshToken] = user.id
   persist()
   return {
-    userId: user.userId,
-    roles: user.roles,
     accessToken,
-    tokenType: 'Bearer',
-    expiresIn: 900,
+    accessTokenExpiresAt: new Date(Date.now() + 15 * 60000).toISOString(),
     refreshToken,
     refreshTokenExpiresAt: new Date(Date.now() + 7 * 86400000).toISOString(),
+    user: toUserDto(user),
   }
 }
 
-function newChallenge(payload) {
-  const d = db()
-  const challengeId = randomId(32)
-  const expiresAt = Date.now() + CHALLENGE_TTL_MS
-  d.challenges[challengeId] = { ...payload, expiresAt }
-  persist()
-  return { challengeId, expiresAt }
-}
-
-function takeChallenge(challengeId, type) {
-  const c = db().challenges[challengeId]
-  if (!c || c.type !== type) return { err: error(400, 'Invalid challenge.') }
-  if (c.expiresAt < Date.now()) return { err: error(400, 'Challenge expired.') }
-  return { challenge: c }
-}
-
-const toMe = (u) => ({ userId: u.userId, fullName: u.fullName, email: u.email, roles: u.roles, status: u.status })
-
 export const authHandlers = [
-  http.post(`${API}/login`, async ({ request }) => {
+  http.post(`${API}/auth/login`, async ({ request }) => {
     const { email, password } = await request.json()
-    const user = db().users.find((u) => u.email.toLowerCase() === String(email || '').toLowerCase())
-    if (!user || user.password !== password) return error(401, 'Invalid email or password.')
-    if (user.status === 'Locked') return error(403, 'Account is locked.')
-    if (user.status === 'Disabled') return error(403, 'Account is disabled.')
-    if (user.twoFactorEnabled) {
-      const { challengeId, expiresAt } = newChallenge({ type: '2fa', userId: user.userId })
-      return HttpResponse.json(
-        { challengeId, method: 'Email', expiresAt: new Date(expiresAt).toISOString(), requiresTwoFactor: true },
-        { status: 202 },
-      )
+    const user = findByEmail(email)
+    if (!user || user.password !== password) return problem(401, 'INVALID_CREDENTIALS', 'Invalid credentials.')
+    if (user.status === 'Locked') return problem(403, 'ACCOUNT_LOCKED', 'Account is locked.')
+    if (!user.emailVerified) return problem(403, 'EMAIL_NOT_VERIFIED', 'Email is not verified.')
+    if (user.twoFactorMethod) {
+      const challengeId = randomId(32)
+      db().challenges[challengeId] = { userId: user.id, expiresAt: Date.now() + CHALLENGE_TTL_MS }
+      persist()
+      return HttpResponse.json({ challengeId, method: user.twoFactorMethod }, { status: 202 })
     }
     return HttpResponse.json(issueTokens(user))
   }),
 
-  http.post(`${API}/2fa/verify`, async ({ request }) => {
+  // idToken giả: 'google-ok' → vào thẳng (executor), 'google-2fa' → cần 2FA (owner), còn lại → token sai.
+  http.post(`${API}/auth/google`, async ({ request }) => {
+    const { idToken } = await request.json()
+    if (idToken === 'google-ok') return HttpResponse.json(issueTokens(findByEmail('executor@example.com')))
+    if (idToken === 'google-2fa') {
+      const user = findByEmail('owner@example.com')
+      const challengeId = randomId(32)
+      db().challenges[challengeId] = { userId: user.id, expiresAt: Date.now() + CHALLENGE_TTL_MS }
+      persist()
+      return HttpResponse.json({ challengeId, method: user.twoFactorMethod }, { status: 202 })
+    }
+    return problem(401, 'INVALID_GOOGLE_TOKEN', 'The Google token is invalid.')
+  }),
+
+  http.post(`${API}/auth/2fa/verify`, async ({ request }) => {
     const { challengeId, code } = await request.json()
-    const { challenge, err } = takeChallenge(challengeId, '2fa')
-    if (err) return err
-    if (code !== DEMO_OTP) return error(400, 'Invalid code.')
+    const c = db().challenges[challengeId]
+    if (!c || c.expiresAt < Date.now() || code !== DEMO_OTP) {
+      return problem(401, 'INVALID_TWO_FACTOR_CODE', 'The code is invalid or has expired.')
+    }
     delete db().challenges[challengeId]
-    const user = db().users.find((u) => u.userId === challenge.userId)
-    return HttpResponse.json(issueTokens(user))
+    return HttpResponse.json(issueTokens(db().users.find((u) => u.id === c.userId)))
   }),
 
-  http.post(`${API}/2fa/resend`, async ({ request }) => {
-    const { challengeId } = await request.json()
-    const { challenge, err } = takeChallenge(challengeId, '2fa')
-    if (err) return err
-    challenge.expiresAt = Date.now() + CHALLENGE_TTL_MS
-    persist()
-    return HttpResponse.json({
-      challengeId, method: 'Email', expiresAt: new Date(challenge.expiresAt).toISOString(), requiresTwoFactor: true,
-    })
-  }),
+  http.post(`${API}/auth/2fa/resend`, () => new HttpResponse(null, { status: 204 })),
 
-  http.post(`${API}/register/request`, async ({ request }) => {
-    const input = await request.json()
-    if (!input.fullName || !input.email || !input.password) return error(400, 'Thiếu thông tin bắt buộc.')
-    if (input.password !== input.confirmPassword) return error(400, 'Mật khẩu xác nhận không khớp.')
-    const exists = db().users.some((u) => u.email.toLowerCase() === input.email.toLowerCase())
-    if (exists) return error(409, 'Email already exists.')
-    const { challengeId } = newChallenge({ type: 'register', input })
-    return HttpResponse.json({
-      challengeId, expiresInSeconds: CHALLENGE_TTL_MS / 1000, message: 'Mã OTP đã được gửi tới email của bạn.',
-    })
-  }),
-
-  http.post(`${API}/register/confirm`, async ({ request }) => {
-    const { challengeId, code } = await request.json()
-    const { challenge, err } = takeChallenge(challengeId, 'register')
-    if (err) return err
-    if (code !== DEMO_OTP) return error(400, 'Invalid code.')
+  http.post(`${API}/auth/register`, async ({ request }) => {
+    const { fullName, email, password } = await request.json()
+    const errors = {}
+    if (!String(fullName || '').trim()) errors.fullName = ["'Full Name' must not be empty."]
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email || ''))) errors.email = ["'Email' must be a valid email address."]
+    const pw = passwordErrors(password)
+    if (pw.length) errors.password = pw
+    if (Object.keys(errors).length) return validation(errors)
+    if (findByEmail(email)) return problem(409, 'EMAIL_TAKEN', 'Email already exists.')
     const d = db()
-    const { input } = challenge
-    if (d.users.some((u) => u.email.toLowerCase() === input.email.toLowerCase())) return error(409, 'Email already exists.')
     const user = {
-      userId: d.nextUserId++,
-      fullName: input.fullName,
-      email: input.email,
-      phone: input.phone || null,
-      identityNumber: input.identityNumber || null,
-      password: input.password,
+      id: d.nextUserId++,
+      fullName: fullName.trim(),
+      email: email.trim(),
+      password,
       roles: ['Owner'],
-      status: 'Active',
-      twoFactorEnabled: false,
+      status: 'PendingVerification',
+      emailVerified: false,
+      twoFactorMethod: null,
     }
     d.users.push(user)
-    delete d.challenges[challengeId]
     persist()
-    const { password: _p, twoFactorEnabled: _t, status: _s, ...dto } = user
-    return HttpResponse.json(dto, { status: 201 })
+    return HttpResponse.json({ userId: user.id, status: user.status })
   }),
 
-  http.post(`${API}/forgot-password`, async () =>
-    // Không tiết lộ email có tồn tại hay không.
-    HttpResponse.json({ expiresInSeconds: 300, message: 'Nếu email tồn tại, mã OTP đã được gửi.' }),
-  ),
-
-  http.post(`${API}/forgot-password/verify-otp`, async ({ request }) => {
+  http.post(`${API}/auth/verify-email`, async ({ request }) => {
     const { email, code } = await request.json()
-    const user = db().users.find((u) => u.email.toLowerCase() === String(email || '').toLowerCase())
-    if (!user || code !== DEMO_OTP) return error(400, 'Invalid code.')
-    const resetToken = randomId(32)
-    db().resetTokens[user.email.toLowerCase()] = resetToken
+    const user = findByEmail(email)
+    if (!user || code !== DEMO_OTP) {
+      return problem(400, 'INVALID_OTP', 'The verification code is invalid or has expired.')
+    }
+    user.emailVerified = true
+    user.status = 'Active'
     persist()
-    return HttpResponse.json({ resetToken, expiresInSeconds: 600, message: 'Xác thực thành công.' })
+    return new HttpResponse(null, { status: 204 })
   }),
 
-  http.post(`${API}/reset-password`, async ({ request }) => {
-    const { email, resetToken, newPassword, confirmPassword } = await request.json()
-    const key = String(email || '').toLowerCase()
-    if (!resetToken || db().resetTokens[key] !== resetToken) return error(400, 'Reset token is invalid or expired.')
-    if (newPassword !== confirmPassword) return error(400, 'Mật khẩu xác nhận không khớp.')
-    const user = db().users.find((u) => u.email.toLowerCase() === key)
+  http.post(`${API}/auth/resend-verification`, () => new HttpResponse(null, { status: 204 })),
+
+  // Không tiết lộ email có tồn tại hay không.
+  http.post(`${API}/auth/password/forgot`, () => new HttpResponse(null, { status: 204 })),
+
+  http.post(`${API}/auth/password/reset`, async ({ request }) => {
+    const { email, code, newPassword } = await request.json()
+    const pw = passwordErrors(newPassword)
+    if (pw.length) return validation({ newPassword: pw })
+    const user = findByEmail(email)
+    if (!user || code !== DEMO_OTP) {
+      return problem(400, 'INVALID_OTP', 'The verification code is invalid or has expired.')
+    }
     user.password = newPassword
-    delete db().resetTokens[key]
     persist()
-    return new HttpResponse(null, { status: 200 })
+    return new HttpResponse(null, { status: 204 })
   }),
 
-  http.post(`${API}/refresh-token`, async ({ request }) => {
+  http.post(`${API}/auth/refresh`, async ({ request }) => {
     const { refreshToken } = await request.json()
     const d = db()
     const userId = d.refreshTokens[refreshToken]
-    if (!userId) return error(401, 'Invalid refresh token.')
+    if (!userId) return problem(401, 'INVALID_REFRESH_TOKEN', 'The refresh token is invalid.')
     delete d.refreshTokens[refreshToken]
-    const user = d.users.find((u) => u.userId === userId)
-    return HttpResponse.json(issueTokens(user))
+    return HttpResponse.json(issueTokens(d.users.find((u) => u.id === userId)))
   }),
 
   http.get(`${API}/me`, ({ request }) => {
     const user = userFromRequest(request)
-    if (!user) return new HttpResponse(null, { status: 401 })
-    return HttpResponse.json(toMe(user))
+    if (!user) return problem(401, 'UNAUTHENTICATED', 'Unauthorized')
+    return HttpResponse.json({
+      ...toUserDto(user),
+      phone: null,
+      hasPassword: true,
+      twoFactorEnabled: Boolean(user.twoFactorMethod),
+      twoFactorMethod: user.twoFactorMethod,
+      googleLinked: false,
+    })
   }),
 
-  http.post(`${API}/logout`, async ({ request }) => {
+  http.post(`${API}/auth/logout`, async ({ request }) => {
     const { refreshToken } = await request.json().catch(() => ({}))
     const d = db()
     const auth = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '')
     delete d.accessTokens[auth]
     if (refreshToken) delete d.refreshTokens[refreshToken]
     persist()
-    return new HttpResponse(null, { status: 200 })
+    return new HttpResponse(null, { status: 204 })
   }),
 ]

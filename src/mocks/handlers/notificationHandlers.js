@@ -2,7 +2,8 @@ import { http, HttpResponse } from 'msw'
 import { db, persist } from '../db'
 import { jsonError, userFromRequest } from '../helpers'
 
-const API = '*/api/notifications'
+// FE gọi tương đối theo gốc /api/v1 (axiosClient). BE thật hiện chưa có API thông báo → chỉ mock.
+const API = '*/api/v1/notifications'
 
 function normalizeText(value) {
   return String(value || '')

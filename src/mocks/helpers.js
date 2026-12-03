@@ -9,5 +9,6 @@ export function userFromRequest(request) {
   const auth = request.headers.get('Authorization') || ''
   const token = auth.replace(/^Bearer\s+/i, '')
   const userId = db().accessTokens[token]
-  return db().users.find((u) => u.userId === userId) || null
+  // Người dùng mock theo hợp đồng /api/v1 dùng trường `id` (xem mocks/db.js).
+  return db().users.find((u) => u.id === userId) || null
 }

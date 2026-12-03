@@ -2,8 +2,10 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { renderApp } from '../../test/renderApp'
+import { DEMO_PASSWORD } from '../../mocks/db'
 
-const PASSWORD = 'Owner@123456'
+// Mật khẩu demo của mock (đúng quy tắc BE: 20–128 ký tự, có chữ và số).
+const PASSWORD = DEMO_PASSWORD
 
 async function loginAs(user, email) {
   const banner = await screen.findByRole('banner')

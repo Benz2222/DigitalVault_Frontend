@@ -1,38 +1,66 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useAuth } from '../../hooks/useAuth'
+import { translateApiError } from '../../utils/apiErrors'
+import { GOOGLE_CLIENT_ID, renderGoogleButton } from '../../utils/googleIdentity'
 import Alert from '../common/Alert'
 
-/** Logo chữ G của Google (SVG nội tuyến, không tải từ ngoài). */
-function GoogleMark() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
-      <path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.6-.4-3.9z" />
-      <path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
-      <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z" />
-      <path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z" />
-    </svg>
-  )
-}
-
 /**
- * Nút đăng nhập/đăng ký bằng Google — hiện CHỈ có giao diện.
- * TODO nối API: /api/auth/google/start → callback → complete (xem swagger khi BE chốt).
+ * Nút "Đăng nhập bằng Google" chính thức (Google Identity Services) → POST /auth/google { idToken }.
+ * Vào thẳng: AuthContext chuyển sang "authenticated", trang tự điều hướng.
+ * onChallenge(challenge) khi BE trả 202 (tài khoản bật 2FA).
+ * text: 'continue_with' (trang đăng nhập) | 'signup_with' (trang đăng ký).
  */
-export default function GoogleButton({ label = 'Tiếp tục với Google' }) {
-  const [info, setInfo] = useState('')
+export default function GoogleButton({ text = 'continue_with', onChallenge }) {
+  const { loginWithGoogle } = useAuth()
+  const slotRef = useRef(null)
+  const [error, setError] = useState(GOOGLE_CLIENT_ID ? '' : 'Chưa cấu hình đăng nhập Google (thiếu VITE_GOOGLE_CLIENT_ID).')
+  const [busy, setBusy] = useState(false)
+  // Gọi lại onChallenge mới nhất mà không phải vẽ lại nút Google.
+  const onChallengeRef = useRef(onChallenge)
+  useEffect(() => {
+    onChallengeRef.current = onChallenge
+  }, [onChallenge])
+
+  useEffect(() => {
+    const slot = slotRef.current
+    if (!GOOGLE_CLIENT_ID || !slot) return undefined
+    let active = true
+
+    const onCredential = async (idToken) => {
+      if (!active) return
+      if (!idToken) {
+        setError('Không nhận được thông tin từ Google. Vui lòng thử lại.')
+        return
+      }
+      setError('')
+      setBusy(true)
+      try {
+        const result = await loginWithGoogle(idToken)
+        if (result.challenge) onChallengeRef.current?.(result.challenge)
+      } catch (err) {
+        if (active) setError(translateApiError(err))
+      } finally {
+        if (active) setBusy(false)
+      }
+    }
+
+    // Nút Google rộng tối đa 400px; lấy theo bề rộng thẻ chứa.
+    const width = Math.max(200, Math.min(400, Math.round(slot.getBoundingClientRect().width) || 400))
+    renderGoogleButton(slot, { text, width, onCredential }).catch(() => {
+      if (active) setError('Không tải được nút Google. Kiểm tra kết nối mạng rồi tải lại trang.')
+    })
+    return () => {
+      active = false
+    }
+  }, [text, loginWithGoogle])
 
   return (
     <div className="av-google">
       <div className="av-or" aria-hidden="true"><span>hoặc</span></div>
-      <button
-        type="button"
-        className="av-ghost-btn is-block av-google-btn"
-        onClick={() => setInfo('Đăng nhập bằng Google đang được phát triển. Bạn dùng email và mật khẩu trước nhé.')}
-      >
-        <GoogleMark />
-        {label}
-      </button>
+      <div ref={slotRef} className="av-google-slot" aria-busy={busy} />
+      {busy && <p className="av-muted text-center mt-2 mb-0" role="status">Đang đăng nhập bằng Google…</p>}
       <div aria-live="polite">
-        {info && <div className="mt-3"><Alert variant="mock">{info}</Alert></div>}
+        {error && <div className="mt-3"><Alert>{error}</Alert></div>}
       </div>
     </div>
   )

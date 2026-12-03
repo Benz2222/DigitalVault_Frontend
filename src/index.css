@@ -234,8 +234,8 @@ select.av-input { padding-right: 36px; }
 }
 .av-or { display: flex; align-items: center; gap: 14px; margin: 20px 0; color: var(--av-text-faint); font-size: 14px; }
 .av-or::before, .av-or::after { content: ''; flex: 1; border-top: 1px solid var(--av-border); }
-.av-google-btn { width: 100%; background: var(--av-surface); border-color: var(--av-border-strong); gap: 12px; }
-.av-google-btn:hover:not(:disabled) { background: var(--av-primary-tint); }
+/* Nút do Google vẽ (iframe), tối đa 400px → căn giữa trong thẻ. */
+.av-google-slot { display: flex; justify-content: center; min-height: 44px; }
 .av-auth-card-title { font-size: 24px; font-weight: 700; letter-spacing: -.01em; margin: 0 0 20px; }
 @media (max-width: 959.98px) {
   .av-auth-main { padding: 32px 16px 48px; gap: 28px; }
