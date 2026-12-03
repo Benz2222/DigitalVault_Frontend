@@ -4,9 +4,11 @@ const STORAGE_KEY = 'aeterna.mock.db'
 // 3: gộp dữ liệu người dùng /api/v1 (trường id) với thông báo; cũ hơn → seed lại.
 const VERSION = 3
 
-// Đúng quy tắc mật khẩu BE: 20–128 ký tự, có chữ và số.
+// Đúng quy tắc mật khẩu BE: 12–128 ký tự, có chữ và số.
 export const DEMO_PASSWORD = 'Demo-password-2026-vault'
 export const DEMO_OTP = '123456'
+// Mã khôi phục 2FA mẫu (BE nhận ở /auth/2fa/verify thay cho mã 6 số).
+export const DEMO_RECOVERY_CODE = 'ABCDE-23456'
 
 function hoursAgo(hours) {
   return new Date(Date.now() - hours * 3600000).toISOString()

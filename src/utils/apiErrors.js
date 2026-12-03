@@ -9,17 +9,30 @@ const DEFAULT_BY_STATUS = {
   413: 'Tệp tải lên quá lớn.',
   428: 'Cần xác thực bổ sung trước khi tiếp tục.',
   429: 'Bạn thao tác quá nhanh. Vui lòng chờ khoảng 1 phút rồi thử lại.',
+  500: 'Máy chủ đang gặp sự cố. Vui lòng thử lại sau ít phút.',
   503: 'Dịch vụ tạm thời không khả dụng. Vui lòng thử lại sau.',
 }
 
-// Mã lỗi (`code`) BE trả trong ProblemDetails. Đã thấy thật khi gọi BE ngày 2026-12-03.
+// Mã lỗi (`code`) BE trả trong ProblemResponse — theo bảng mã trong swagger /api/v1 (tag Auth, Me).
+// VALIDATION_FAILED không có ở đây: dùng câu lỗi từng trường (errors) cho cụ thể hơn.
 const BY_CODE = {
   INVALID_CREDENTIALS: 'Email hoặc mật khẩu không đúng.',
+  ACCOUNT_LOCKED_OUT: 'Tài khoản tạm bị khóa do đăng nhập sai nhiều lần. Vui lòng thử lại sau hoặc đặt lại mật khẩu.',
+  ACCOUNT_DISABLED: 'Tài khoản đã bị vô hiệu hóa. Vui lòng liên hệ quản trị viên.',
+  EMAIL_NOT_VERIFIED: 'Email chưa được xác nhận. Vui lòng nhập mã xác nhận đã gửi tới email.',
+  EMAIL_ALREADY_EXISTS: 'Email này đã được sử dụng.',
+  DUPLICATE_DATA: 'Dữ liệu này đã tồn tại.',
   INVALID_TWO_FACTOR_CODE: 'Mã xác thực không đúng hoặc đã hết hạn.',
   INVALID_OTP: 'Mã xác nhận không đúng hoặc đã hết hạn.',
   INVALID_REFRESH_TOKEN: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+  REFRESH_TOKEN_REUSED: 'Phiên đăng nhập không còn hợp lệ. Vui lòng đăng nhập lại.',
   UNAUTHENTICATED: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
   INVALID_GOOGLE_TOKEN: 'Đăng nhập Google không thành công. Vui lòng thử lại.',
+  GOOGLE_ACCOUNT_MISMATCH: 'Tài khoản Google này không khớp với tài khoản đã liên kết. Vui lòng chọn đúng tài khoản Google.',
+  GOOGLE_UNAVAILABLE: 'Dịch vụ Google đang tạm lỗi. Vui lòng thử lại sau ít phút.',
+  GOOGLE_LOGIN_NOT_CONFIGURED: 'Đăng nhập bằng Google hiện chưa được bật. Vui lòng dùng email và mật khẩu.',
+  RATE_LIMITED: 'Bạn thao tác quá nhanh. Vui lòng chờ khoảng 1 phút rồi thử lại.',
+  DATA_STORE_ERROR: 'Máy chủ đang gặp sự cố. Vui lòng thử lại sau ít phút.',
 }
 
 // Một số câu BE trả bằng tiếng Anh → câu tiếng Việt dễ hiểu.
@@ -53,7 +66,8 @@ export function translateMessage(raw) {
 }
 
 /**
- * Thứ tự: thông báo riêng của màn hình (theo status) → theo `code` BE → câu đã biết → mặc định theo status.
+ * Thứ tự: thông báo riêng theo `code` → bảng `code` của BE → thông báo riêng theo status → câu đã biết → mặc định theo status.
+ * `code` đứng trước status vì cùng một status có nhiều nghĩa (vd 401 khi đăng nhập: sai mật khẩu / bị khóa / chưa xác nhận email).
  * @param {{status?: number, code?: string, message?: string}} error ApiError đã chuẩn hóa
  * @param {Record<number|string,string>} overrides thông báo riêng theo status hoặc theo code
  */
@@ -61,8 +75,8 @@ export function translateApiError(error, overrides = {}) {
   const status = typeof error?.status === 'number' ? error.status : 0
   const code = error?.code || ''
   if (code && overrides[code]) return overrides[code]
-  if (overrides[status]) return overrides[status]
   if (code && BY_CODE[code]) return BY_CODE[code]
+  if (overrides[status]) return overrides[status]
   const raw = (error?.message ?? '').trim()
   const known = translateMessage(raw)
   if (known) return known

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { renderApp } from '../../test/renderApp'
 import { DEMO_PASSWORD } from '../../mocks/db'
 
-// Mật khẩu demo của mock (đúng quy tắc BE: 20–128 ký tự, có chữ và số).
+// Mật khẩu demo của mock (đúng quy tắc BE: 12–128 ký tự, có chữ và số).
 const PASSWORD = DEMO_PASSWORD
 
 async function loginAs(user, email) {
