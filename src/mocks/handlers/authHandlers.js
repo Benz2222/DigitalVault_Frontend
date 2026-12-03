@@ -1,5 +1,6 @@
 import { http, HttpResponse } from 'msw'
 import { DEMO_OTP, db, persist, randomId } from '../db'
+import { userFromRequest } from '../helpers'
 
 // Giả lập tag Auth + GET /me của BE /api/v1, đúng hình dạng DTO và ProblemDetails (có `code`) BE trả thật.
 const API = '*/api/v1'
@@ -41,12 +42,6 @@ function issueTokens(user) {
     refreshTokenExpiresAt: new Date(Date.now() + 7 * 86400000).toISOString(),
     user: toUserDto(user),
   }
-}
-
-function userFromRequest(request) {
-  const token = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '')
-  const userId = db().accessTokens[token]
-  return db().users.find((u) => u.id === userId) || null
 }
 
 export const authHandlers = [
