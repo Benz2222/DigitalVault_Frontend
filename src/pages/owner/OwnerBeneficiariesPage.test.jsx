@@ -1,10 +1,10 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
-import { db } from '../../mocks/db'
+import { DEMO_PASSWORD, db } from '../../mocks/db'
 import { renderApp } from '../../test/renderApp'
 
-const PASSWORD = 'Owner@123456'
+const PASSWORD = DEMO_PASSWORD
 
 async function loginAsOwner(user) {
   const banner = await screen.findByRole('banner')

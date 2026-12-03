@@ -2,7 +2,7 @@ import { http, HttpResponse } from 'msw'
 import { db, persist, randomId } from '../db'
 import { jsonError, userFromRequest } from '../helpers'
 
-const API = '*/api/vaults'
+const API = '*/api/v1/vaults'
 
 function authorizeOwnerVault(request, vaultId) {
   const user = userFromRequest(request)
@@ -12,7 +12,7 @@ function authorizeOwnerVault(request, vaultId) {
   }
   if (!vaultId) return { user }
 
-  const vault = db().vaults.find((v) => v.vaultId === vaultId && v.ownerId === user.userId)
+  const vault = db().vaults.find((v) => v.vaultId === vaultId && v.ownerId === user.id)
   if (!vault) return { err: jsonError(404, 'Không tìm thấy kho lưu trữ.') }
   return { user, vault }
 }
@@ -22,7 +22,7 @@ function activeAllocationsForAsset(assetId) {
 }
 
 function buildAssetDto(asset) {
-  const usersById = new Map(db().users.map((u) => [u.userId, u]))
+  const usersById = new Map(db().users.map((u) => [u.id, u]))
   const activeAllocs = activeAllocationsForAsset(asset.assetId)
   const allocatedPercentage = activeAllocs.reduce((sum, a) => sum + a.percentage, 0)
   return {
@@ -77,7 +77,7 @@ export const ownerBeneficiaryHandlers = [
     if (err) return err
 
     const vaults = db().vaults
-      .filter((v) => v.ownerId === user.userId)
+      .filter((v) => v.ownerId === user.id)
       .map((v) => {
         const vaultAssets = db().assets.filter((a) => a.vaultId === v.vaultId && a.status === 'Active')
         const fullAssets = vaultAssets.filter(
@@ -107,7 +107,7 @@ export const ownerBeneficiaryHandlers = [
     const { vault, err } = authorizeOwnerVault(request, params.vaultId)
     if (err) return err
 
-    const usersById = new Map(db().users.map((u) => [u.userId, u]))
+    const usersById = new Map(db().users.map((u) => [u.id, u]))
     const assetsById = new Map(db().assets.map((a) => [a.assetId, a]))
     const vaultAllocs = db().allocations.filter((a) => a.vaultId === vault.vaultId)
 
@@ -197,7 +197,7 @@ export const ownerBeneficiaryHandlers = [
       allocationId: `alloc-${randomId(8)}`,
       vaultId: vault.vaultId,
       assetId: asset.assetId,
-      beneficiaryId: target.userId,
+      beneficiaryId: target.id,
       percentage,
       note: String(body?.note || '').trim(),
       status: 'Active',
@@ -249,7 +249,7 @@ export const ownerBeneficiaryHandlers = [
         allocationId: `alloc-${randomId(8)}`,
         vaultId: vault.vaultId,
         assetId: asset.assetId,
-        beneficiaryId: target.userId,
+        beneficiaryId: target.id,
         percentage,
         note: String(body?.note || '').trim(),
         status: 'Active',

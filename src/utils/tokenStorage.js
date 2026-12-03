@@ -21,11 +21,12 @@ export function getSession() {
   }
 }
 
-/** Lưu từ TokenDto của BE. */
+/** Lưu từ TokenResponse của BE: { accessToken, refreshToken, user: { id, roles, ... } }. */
 export function saveTokens(tokenDto) {
+  const user = tokenDto.user ?? {}
   const session = {
-    userId: tokenDto.userId,
-    roles: tokenDto.roles ?? [],
+    userId: user.id ?? tokenDto.userId ?? null,
+    roles: user.roles ?? tokenDto.roles ?? [],
     accessToken: tokenDto.accessToken,
     refreshToken: tokenDto.refreshToken ?? null,
   }
