@@ -4,6 +4,10 @@ import { afterAll, afterEach, beforeAll, beforeEach } from 'vitest'
 import { resetDb } from '../mocks/db'
 import { installGoogleStub } from './googleStub'
 import { server } from '../mocks/server'
+import { webcrypto } from 'node:crypto'
+
+// jsdom lacks SubtleCrypto; use the actual platform implementation for mock verifier tests.
+if (!crypto.subtle) Object.defineProperty(crypto, 'subtle', { value: webcrypto.subtle, configurable: true })
 
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
 beforeEach(() => {

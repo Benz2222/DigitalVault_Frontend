@@ -5,6 +5,8 @@ import { PORTALS, portalItems } from './config/portals'
 import LandingPage from './pages/LandingPage'
 import LoginPage from './pages/auth/LoginPage'
 import RegisterPage from './pages/auth/RegisterPage'
+import OwnerWorkspace from './components/owner/OwnerWorkspace'
+import { ownerPages, ownerExtraRoutes } from './pages/owner/ownerPages'
 import NotificationsPage from './pages/common/NotificationsPage'
 import PlaceholderPage from './pages/common/PlaceholderPage'
 import { ROLE_INFO } from './utils/roleRoutes'
@@ -45,12 +47,15 @@ export default function App() {
             path={prefix}
             element={(
               <ProtectedRoute role={role}>
-                <PortalLayout role={role} />
+                <PortalLayout role={role} ownerTheme={role === 'Owner'} />
               </ProtectedRoute>
             )}
           >
             <Route index element={<Navigate to={home} replace />} />
-            {portalItems(role).map((item) => (
+            {role === 'Owner' ? <Route element={<OwnerWorkspace />}>
+              {portalItems(role).map(item => <Route key={item.path} path={item.path} element={PAGES[role]?.[item.path] ?? ownerPages[item.path] ?? <PlaceholderPage title={item.label} />} />)}
+              {ownerExtraRoutes.map(route => <Route key={route.path} path={route.path} element={route.element} />)}
+            </Route> : portalItems(role).map((item) => (
               <Route
                 key={item.path}
                 path={item.path}
