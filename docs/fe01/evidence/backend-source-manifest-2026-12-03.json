@@ -1,0 +1,247 @@
+{
+  "repository": "Benz2222/DigitalVault_Backend",
+  "sourceRevision": "cb412f9581644e1315c92a8426df771da4f90fd8",
+  "deploymentRevision": null,
+  "tree": [
+    {
+      "path": "src/DigitalVault.API/Controllers/AllocationsController.cs",
+      "blob": "2d724410ab8cc2cd0e78ba2922924b05b25838f4",
+      "url": "https://github.com/Benz2222/DigitalVault_Backend/blob/cb412f9581644e1315c92a8426df771da4f90fd8/src/DigitalVault.API/Controllers/AllocationsController.cs"
+    },
+    {
+      "path": "src/DigitalVault.API/Controllers/AssetsController.cs",
+      "blob": "b250f0a57850c6ef4c3dc81d28190841a3f89226",
+      "url": "https://github.com/Benz2222/DigitalVault_Backend/blob/cb412f9581644e1315c92a8426df771da4f90fd8/src/DigitalVault.API/Controllers/AssetsController.cs"
+    },
+    {
+      "path": "src/DigitalVault.API/Controllers/AuthController.cs",
+      "blob": "358dea036008dbc699c7e8b57c00c58832fb06f8",
+      "url": "https://github.com/Benz2222/DigitalVault_Backend/blob/cb412f9581644e1315c92a8426df771da4f90fd8/src/DigitalVault.API/Controllers/AuthController.cs"
+    },
+    {
+      "path": "src/DigitalVault.API/Controllers/DocumentsController.cs",
+      "blob": "9fb0328342fc5be84b057eaba6ea2a9b0c8fa43c",
+      "url": "https://github.com/Benz2222/DigitalVault_Backend/blob/cb412f9581644e1315c92a8426df771da4f90fd8/src/DigitalVault.API/Controllers/DocumentsController.cs"
+    },
+    {
+      "path": "src/DigitalVault.API/Controllers/MeController.cs",
+      "blob": "61edf9c23e60ed15ab62be97dfa30751b731ef1b",
+      "url": "https://github.com/Benz2222/DigitalVault_Backend/blob/cb412f9581644e1315c92a8426df771da4f90fd8/src/DigitalVault.API/Controllers/MeController.cs"
+    },
+    {
+      "path": "src/DigitalVault.API/Controllers/OwnerController.cs",
+      "blob": "767d568a046b9948b2d0498f8259c023581f1f08",
+      "url": "https://github.com/Benz2222/DigitalVault_Backend/blob/cb412f9581644e1315c92a8426df771da4f90fd8/src/DigitalVault.API/Controllers/OwnerController.cs"
+    },
+    {
+      "path": "src/DigitalVault.API/Controllers/VaultsController.cs",
+      "blob": "7ccfa4c69e74443f52f320632d12416e3d86b11a",
+      "url": "https://github.com/Benz2222/DigitalVault_Backend/blob/cb412f9581644e1315c92a8426df771da4f90fd8/src/DigitalVault.API/Controllers/VaultsController.cs"
+    },
+    {
+      "path": "src/DigitalVault.API/Program.cs",
+      "blob": "5579bc93bd637ece6589143bd2185dc8d4d4e7e1",
+      "url": "https://github.com/Benz2222/DigitalVault_Backend/blob/cb412f9581644e1315c92a8426df771da4f90fd8/src/DigitalVault.API/Program.cs"
+    },
+    {
+      "path": "src/DigitalVault.API/Validators/AuthValidators.cs",
+      "blob": "fdea16af6f089ce0d895cc60c9d879cfeb6007f0",
+      "url": "https://github.com/Benz2222/DigitalVault_Backend/blob/cb412f9581644e1315c92a8426df771da4f90fd8/src/DigitalVault.API/Validators/AuthValidators.cs"
+    },
+    {
+      "path": "src/DigitalVault.API/Validators/VaultValidators.cs",
+      "blob": "af22dd81b9eeeff313edd38a72b6e877dc9b0004",
+      "url": "https://github.com/Benz2222/DigitalVault_Backend/blob/cb412f9581644e1315c92a8426df771da4f90fd8/src/DigitalVault.API/Validators/VaultValidators.cs"
+    },
+    {
+      "path": "src/DigitalVault.BLL/DTOs/Account/AccountDtos.cs",
+      "blob": "71809261951babf770faa09c1a739e92ef21d69a",
+      "url": "https://github.com/Benz2222/DigitalVault_Backend/blob/cb412f9581644e1315c92a8426df771da4f90fd8/src/DigitalVault.BLL/DTOs/Account/AccountDtos.cs"
+    },
+    {
+      "path": "src/DigitalVault.BLL/DTOs/Assets/AllocationDtos.cs",
+      "blob": "4754e818cb33d60e8dbd8f28ab2038e3a3ad735f",
+      "url": "https://github.com/Benz2222/DigitalVault_Backend/blob/cb412f9581644e1315c92a8426df771da4f90fd8/src/DigitalVault.BLL/DTOs/Assets/AllocationDtos.cs"
+    },
+    {
+      "path": "src/DigitalVault.BLL/DTOs/Assets/AssetDtos.cs",
+      "blob": "90ab964416441c588ee61f40ce98377564f7f8be",
+      "url": "https://github.com/Benz2222/DigitalVault_Backend/blob/cb412f9581644e1315c92a8426df771da4f90fd8/src/DigitalVault.BLL/DTOs/Assets/AssetDtos.cs"
+    },
+    {
+      "path": "src/DigitalVault.BLL/DTOs/Assets/DocumentDtos.cs",
+      "blob": "e8b8e06157650de7c8846f3905b5c0549d016478",
+      "url": "https://github.com/Benz2222/DigitalVault_Backend/blob/cb412f9581644e1315c92a8426df771da4f90fd8/src/DigitalVault.BLL/DTOs/Assets/DocumentDtos.cs"
+    },
+    {
+      "path": "src/DigitalVault.BLL/DTOs/Auth/AuthDtos.cs",
+      "blob": "50ef52510ae7b667c93ab610e26b3b6f7cb98d7e",
+      "url": "https://github.com/Benz2222/DigitalVault_Backend/blob/cb412f9581644e1315c92a8426df771da4f90fd8/src/DigitalVault.BLL/DTOs/Auth/AuthDtos.cs"
+    },
+    {
+      "path": "src/DigitalVault.BLL/DTOs/Common/PagedResult.cs",
+      "blob": "ab3166127c6363e4e035b768369acc55dbb18f4c",
+      "url": "https://github.com/Benz2222/DigitalVault_Backend/blob/cb412f9581644e1315c92a8426df771da4f90fd8/src/DigitalVault.BLL/DTOs/Common/PagedResult.cs"
+    },
+    {
+      "path": "src/DigitalVault.BLL/DTOs/Owner/OwnerDtos.cs",
+      "blob": "cdd8005d447e57d2f592d4f4bb88bf45fe80c492",
+      "url": "https://github.com/Benz2222/DigitalVault_Backend/blob/cb412f9581644e1315c92a8426df771da4f90fd8/src/DigitalVault.BLL/DTOs/Owner/OwnerDtos.cs"
+    },
+    {
+      "path": "src/DigitalVault.BLL/DTOs/Vaults/VaultDtos.cs",
+      "blob": "3e72747f3f44228fb074ea079e376300b7a3cb4b",
+      "url": "https://github.com/Benz2222/DigitalVault_Backend/blob/cb412f9581644e1315c92a8426df771da4f90fd8/src/DigitalVault.BLL/DTOs/Vaults/VaultDtos.cs"
+    },
+    {
+      "path": "src/DigitalVault.BLL/Security/PasswordPolicy.cs",
+      "blob": "22057a6400589eb847eb065aa17b8d6fd9f907d3",
+      "url": "https://github.com/Benz2222/DigitalVault_Backend/blob/cb412f9581644e1315c92a8426df771da4f90fd8/src/DigitalVault.BLL/Security/PasswordPolicy.cs"
+    },
+    {
+      "path": "src/DigitalVault.BLL/Services/Owner/ActivityService.cs",
+      "blob": "f24dce88cf8a95c6354e745b2348b9be776d0791",
+      "url": "https://github.com/Benz2222/DigitalVault_Backend/blob/cb412f9581644e1315c92a8426df771da4f90fd8/src/DigitalVault.BLL/Services/Owner/ActivityService.cs"
+    },
+    {
+      "path": "src/DigitalVault.BLL/Services/Owner/ProofOfLifeService.cs",
+      "blob": "aa7f60705ceee7a28fbcbe9a8b2acafc6031be9d",
+      "url": "https://github.com/Benz2222/DigitalVault_Backend/blob/cb412f9581644e1315c92a8426df771da4f90fd8/src/DigitalVault.BLL/Services/Owner/ProofOfLifeService.cs"
+    },
+    {
+      "path": "src/DigitalVault.BLL/Services/Vaults/AllocationService.cs",
+      "blob": "f4094c9275f458da063e01227c2c8c70f945e8e3",
+      "url": "https://github.com/Benz2222/DigitalVault_Backend/blob/cb412f9581644e1315c92a8426df771da4f90fd8/src/DigitalVault.BLL/Services/Vaults/AllocationService.cs"
+    },
+    {
+      "path": "src/DigitalVault.BLL/Services/Vaults/AssetService.cs",
+      "blob": "d7e106899a3ea6a05f10bc594d437a3da2615992",
+      "url": "https://github.com/Benz2222/DigitalVault_Backend/blob/cb412f9581644e1315c92a8426df771da4f90fd8/src/DigitalVault.BLL/Services/Vaults/AssetService.cs"
+    },
+    {
+      "path": "src/DigitalVault.BLL/Services/Vaults/BeneficiaryAllocator.cs",
+      "blob": "80b7dac4c63999bd8918a3ef7e41b0c3882901da",
+      "url": "https://github.com/Benz2222/DigitalVault_Backend/blob/cb412f9581644e1315c92a8426df771da4f90fd8/src/DigitalVault.BLL/Services/Vaults/BeneficiaryAllocator.cs"
+    },
+    {
+      "path": "src/DigitalVault.BLL/Services/Vaults/DocumentRules.cs",
+      "blob": "f4db82778c53b974b932bbefe858b73c4136aa18",
+      "url": "https://github.com/Benz2222/DigitalVault_Backend/blob/cb412f9581644e1315c92a8426df771da4f90fd8/src/DigitalVault.BLL/Services/Vaults/DocumentRules.cs"
+    },
+    {
+      "path": "src/DigitalVault.BLL/Services/Vaults/DocumentService.cs",
+      "blob": "5bb87efe2482b122310b62d1706c9a08a94baca4",
+      "url": "https://github.com/Benz2222/DigitalVault_Backend/blob/cb412f9581644e1315c92a8426df771da4f90fd8/src/DigitalVault.BLL/Services/Vaults/DocumentService.cs"
+    },
+    {
+      "path": "src/DigitalVault.BLL/Services/Vaults/VaultChangeGuard.cs",
+      "blob": "30009126bcb5c9cf995b185069931c76d937754d",
+      "url": "https://github.com/Benz2222/DigitalVault_Backend/blob/cb412f9581644e1315c92a8426df771da4f90fd8/src/DigitalVault.BLL/Services/Vaults/VaultChangeGuard.cs"
+    },
+    {
+      "path": "src/DigitalVault.BLL/Services/Vaults/VaultRules.cs",
+      "blob": "ccbce1aa7e89e436f1c6c677a276a72e1cc3d4ed",
+      "url": "https://github.com/Benz2222/DigitalVault_Backend/blob/cb412f9581644e1315c92a8426df771da4f90fd8/src/DigitalVault.BLL/Services/Vaults/VaultRules.cs"
+    },
+    {
+      "path": "src/DigitalVault.BLL/Services/Vaults/VaultService.cs",
+      "blob": "88f63776cd5a8b1ebd9d3e7d32cfa579004a7bf7",
+      "url": "https://github.com/Benz2222/DigitalVault_Backend/blob/cb412f9581644e1315c92a8426df771da4f90fd8/src/DigitalVault.BLL/Services/Vaults/VaultService.cs"
+    },
+    {
+      "path": "src/DigitalVault.DAL/Enums/AssetDocumentStatus.cs",
+      "blob": "9de31952eaa1f99c3f4a5370ac1a43b2f48ea93f",
+      "url": "https://github.com/Benz2222/DigitalVault_Backend/blob/cb412f9581644e1315c92a8426df771da4f90fd8/src/DigitalVault.DAL/Enums/AssetDocumentStatus.cs"
+    },
+    {
+      "path": "src/DigitalVault.DAL/Enums/AssetDocumentType.cs",
+      "blob": "2ee411df326fbc5ad059d4858bbba35bb34dbc2c",
+      "url": "https://github.com/Benz2222/DigitalVault_Backend/blob/cb412f9581644e1315c92a8426df771da4f90fd8/src/DigitalVault.DAL/Enums/AssetDocumentType.cs"
+    },
+    {
+      "path": "src/DigitalVault.DAL/Enums/AssetStatus.cs",
+      "blob": "2054870203e7c4818724e4932f4c6c1df6f189d2",
+      "url": "https://github.com/Benz2222/DigitalVault_Backend/blob/cb412f9581644e1315c92a8426df771da4f90fd8/src/DigitalVault.DAL/Enums/AssetStatus.cs"
+    },
+    {
+      "path": "src/DigitalVault.DAL/Enums/BeneficiaryAssignmentStatus.cs",
+      "blob": "dd127a8151b81f78f2f3b7a819ad6bb0074b9927",
+      "url": "https://github.com/Benz2222/DigitalVault_Backend/blob/cb412f9581644e1315c92a8426df771da4f90fd8/src/DigitalVault.DAL/Enums/BeneficiaryAssignmentStatus.cs"
+    },
+    {
+      "path": "src/DigitalVault.DAL/Enums/ExecutorAssignmentMethod.cs",
+      "blob": "fb012a306c2f768fd615e32241225125d2672df2",
+      "url": "https://github.com/Benz2222/DigitalVault_Backend/blob/cb412f9581644e1315c92a8426df771da4f90fd8/src/DigitalVault.DAL/Enums/ExecutorAssignmentMethod.cs"
+    },
+    {
+      "path": "src/DigitalVault.DAL/Enums/ExecutorAssignmentStatus.cs",
+      "blob": "ab32fecd8eb6cb8208cfb22da46f1ff83df11b45",
+      "url": "https://github.com/Benz2222/DigitalVault_Backend/blob/cb412f9581644e1315c92a8426df771da4f90fd8/src/DigitalVault.DAL/Enums/ExecutorAssignmentStatus.cs"
+    },
+    {
+      "path": "src/DigitalVault.DAL/Enums/HandoverCaseStatus.cs",
+      "blob": "e42d9bf92863a7d93c4ea0bacbc93f5aabd2463e",
+      "url": "https://github.com/Benz2222/DigitalVault_Backend/blob/cb412f9581644e1315c92a8426df771da4f90fd8/src/DigitalVault.DAL/Enums/HandoverCaseStatus.cs"
+    },
+    {
+      "path": "src/DigitalVault.DAL/Enums/HandoverDocumentStatus.cs",
+      "blob": "682660ad912ac2424467d5039d9bd01b662bc2b4",
+      "url": "https://github.com/Benz2222/DigitalVault_Backend/blob/cb412f9581644e1315c92a8426df771da4f90fd8/src/DigitalVault.DAL/Enums/HandoverDocumentStatus.cs"
+    },
+    {
+      "path": "src/DigitalVault.DAL/Enums/HandoverDocumentType.cs",
+      "blob": "e2c3540e015f5dbc127c87c3029c021dd32dfd74",
+      "url": "https://github.com/Benz2222/DigitalVault_Backend/blob/cb412f9581644e1315c92a8426df771da4f90fd8/src/DigitalVault.DAL/Enums/HandoverDocumentType.cs"
+    },
+    {
+      "path": "src/DigitalVault.DAL/Enums/HandoverRequestStatus.cs",
+      "blob": "4859a1d62feaa5c850c7230717af0963a52dfbac",
+      "url": "https://github.com/Benz2222/DigitalVault_Backend/blob/cb412f9581644e1315c92a8426df771da4f90fd8/src/DigitalVault.DAL/Enums/HandoverRequestStatus.cs"
+    },
+    {
+      "path": "src/DigitalVault.DAL/Enums/HandoverRequestType.cs",
+      "blob": "c44a4268052d087e391a0ee99ba1d73ef76fc896",
+      "url": "https://github.com/Benz2222/DigitalVault_Backend/blob/cb412f9581644e1315c92a8426df771da4f90fd8/src/DigitalVault.DAL/Enums/HandoverRequestType.cs"
+    },
+    {
+      "path": "src/DigitalVault.DAL/Enums/LegalVerificationStatus.cs",
+      "blob": "ea6c4313f652b5e37a8e362e51b160063f8d5185",
+      "url": "https://github.com/Benz2222/DigitalVault_Backend/blob/cb412f9581644e1315c92a8426df771da4f90fd8/src/DigitalVault.DAL/Enums/LegalVerificationStatus.cs"
+    },
+    {
+      "path": "src/DigitalVault.DAL/Enums/OtpPurpose.cs",
+      "blob": "165c9305b9a8c21b95aa9848d0c0343fef61be99",
+      "url": "https://github.com/Benz2222/DigitalVault_Backend/blob/cb412f9581644e1315c92a8426df771da4f90fd8/src/DigitalVault.DAL/Enums/OtpPurpose.cs"
+    },
+    {
+      "path": "src/DigitalVault.DAL/Enums/ProofOfLifeStatus.cs",
+      "blob": "55c1e4baeec5954853ccf14f5b6263824eafa15d",
+      "url": "https://github.com/Benz2222/DigitalVault_Backend/blob/cb412f9581644e1315c92a8426df771da4f90fd8/src/DigitalVault.DAL/Enums/ProofOfLifeStatus.cs"
+    },
+    {
+      "path": "src/DigitalVault.DAL/Enums/RefreshTokenRevokedReason.cs",
+      "blob": "6f884d2683388e5e5adefb9d65ad51e72e288f02",
+      "url": "https://github.com/Benz2222/DigitalVault_Backend/blob/cb412f9581644e1315c92a8426df771da4f90fd8/src/DigitalVault.DAL/Enums/RefreshTokenRevokedReason.cs"
+    },
+    {
+      "path": "src/DigitalVault.DAL/Enums/StatusSets.cs",
+      "blob": "ede5ef971004e93fe99c89720d098839a9a81003",
+      "url": "https://github.com/Benz2222/DigitalVault_Backend/blob/cb412f9581644e1315c92a8426df771da4f90fd8/src/DigitalVault.DAL/Enums/StatusSets.cs"
+    },
+    {
+      "path": "src/DigitalVault.DAL/Enums/TwoFactorMethod.cs",
+      "blob": "7d02cac99eb77d18263f6e8fa034710580cbe429",
+      "url": "https://github.com/Benz2222/DigitalVault_Backend/blob/cb412f9581644e1315c92a8426df771da4f90fd8/src/DigitalVault.DAL/Enums/TwoFactorMethod.cs"
+    },
+    {
+      "path": "src/DigitalVault.DAL/Enums/UserStatus.cs",
+      "blob": "9867a47c33caac06215e36dd495eddd52995109a",
+      "url": "https://github.com/Benz2222/DigitalVault_Backend/blob/cb412f9581644e1315c92a8426df771da4f90fd8/src/DigitalVault.DAL/Enums/UserStatus.cs"
+    },
+    {
+      "path": "src/DigitalVault.DAL/Enums/VaultStatus.cs",
+      "blob": "644eebf39ad3f9f2b4b9fc5d4b3c7600b04fd9c5",
+      "url": "https://github.com/Benz2222/DigitalVault_Backend/blob/cb412f9581644e1315c92a8426df771da4f90fd8/src/DigitalVault.DAL/Enums/VaultStatus.cs"
+    }
+  ]
+}
