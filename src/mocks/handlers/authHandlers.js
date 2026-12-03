@@ -1,5 +1,5 @@
 import { http, HttpResponse } from 'msw'
-import { DEMO_OTP, db, persist, randomId } from '../db'
+import { DEMO_OTP, DEMO_RECOVERY_CODE, db, persist, randomId } from '../db'
 import { userFromRequest } from '../helpers'
 
 // Giả lập tag Auth + GET /me của BE /api/v1, đúng hình dạng DTO và ProblemDetails (có `code`) BE trả thật.
@@ -18,7 +18,7 @@ const validation = (errors) => problem(400, 'VALIDATION_FAILED', 'One or more va
 function passwordErrors(password) {
   const out = []
   const v = password ?? ''
-  if (v.length < 20 || v.length > 128) out.push('Password must be 20-128 characters long.')
+  if (v.length < 12 || v.length > 128) out.push('Password must be 12-128 characters long.')
   if (!/\p{L}/u.test(v) || !/\d/.test(v)) out.push('Password must contain at least one letter and one digit.')
   return out
 }
@@ -49,8 +49,9 @@ export const authHandlers = [
     const { email, password } = await request.json()
     const user = findByEmail(email)
     if (!user || user.password !== password) return problem(401, 'INVALID_CREDENTIALS', 'Invalid credentials.')
-    if (user.status === 'Locked') return problem(403, 'ACCOUNT_LOCKED', 'Account is locked.')
-    if (!user.emailVerified) return problem(403, 'EMAIL_NOT_VERIFIED', 'Email is not verified.')
+    // Swagger: 401 INVALID_CREDENTIALS | ACCOUNT_LOCKED_OUT | EMAIL_NOT_VERIFIED | ACCOUNT_DISABLED.
+    if (user.status === 'Locked') return problem(401, 'ACCOUNT_LOCKED_OUT', 'The account is locked out.')
+    if (!user.emailVerified) return problem(401, 'EMAIL_NOT_VERIFIED', 'Email is not verified.')
     if (user.twoFactorMethod) {
       const challengeId = randomId(32)
       db().challenges[challengeId] = { userId: user.id, expiresAt: Date.now() + CHALLENGE_TTL_MS }
@@ -71,13 +72,14 @@ export const authHandlers = [
       persist()
       return HttpResponse.json({ challengeId, method: user.twoFactorMethod }, { status: 202 })
     }
+    if (idToken === 'google-unavailable') return problem(503, 'GOOGLE_UNAVAILABLE', 'Google sign-in is temporarily unavailable.')
     return problem(401, 'INVALID_GOOGLE_TOKEN', 'The Google token is invalid.')
   }),
 
   http.post(`${API}/auth/2fa/verify`, async ({ request }) => {
     const { challengeId, code } = await request.json()
     const c = db().challenges[challengeId]
-    if (!c || c.expiresAt < Date.now() || code !== DEMO_OTP) {
+    if (!c || c.expiresAt < Date.now() || (code !== DEMO_OTP && code !== DEMO_RECOVERY_CODE)) {
       return problem(401, 'INVALID_TWO_FACTOR_CODE', 'The code is invalid or has expired.')
     }
     delete db().challenges[challengeId]
@@ -94,7 +96,7 @@ export const authHandlers = [
     const pw = passwordErrors(password)
     if (pw.length) errors.password = pw
     if (Object.keys(errors).length) return validation(errors)
-    if (findByEmail(email)) return problem(409, 'EMAIL_TAKEN', 'Email already exists.')
+    if (findByEmail(email)) return problem(409, 'EMAIL_ALREADY_EXISTS', 'Email already exists.')
     const d = db()
     const user = {
       id: d.nextUserId++,
@@ -108,7 +110,7 @@ export const authHandlers = [
     }
     d.users.push(user)
     persist()
-    return HttpResponse.json({ userId: user.id, status: user.status })
+    return HttpResponse.json({ userId: user.id, status: user.status }, { status: 201 })
   }),
 
   http.post(`${API}/auth/verify-email`, async ({ request }) => {
