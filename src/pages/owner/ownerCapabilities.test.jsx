@@ -1,3 +1,4 @@
+import { DEMO_PASSWORD } from '../../mocks/db'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen, waitFor } from '@testing-library/react'
 import { renderApp } from '../../test/renderApp'
@@ -6,7 +7,7 @@ import { saveTokens } from '../../utils/tokenStorage'
 import { ownerDb, resetOwnerDb } from '../../mocks/ownerDb'
 import { ownerApi } from '../../callapi/ownerApi'
 vi.mock('../../callapi/ownerApi', async original => ({ ...await original(), ownerCapabilities: { readiness: false, executorManagement: false, instructions: true } }))
-beforeEach(async () => { resetOwnerDb(); const { tokens } = await auth.login('multi@example.com', 'Owner@123456'); saveTokens(tokens) })
+beforeEach(async () => { resetOwnerDb(); const { tokens } = await auth.login('multi@example.com', DEMO_PASSWORD); saveTokens(tokens) })
 describe('Deployed capability UI guards — local MSW transport only', () => {
   it('does not call a nonexistent readiness endpoint or enable activation', async () => {
     const read = vi.spyOn(ownerApi, 'readiness')

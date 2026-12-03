@@ -1,3 +1,4 @@
+import { DEMO_PASSWORD } from '../../mocks/db'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -11,10 +12,18 @@ import { server } from '../../mocks/server'
 
 beforeEach(async () => {
   resetOwnerDb()
-  const { tokens } = await auth.login('multi@example.com', 'Owner@123456')
+  const { tokens } = await auth.login('multi@example.com', DEMO_PASSWORD)
   saveTokens(tokens)
 })
 afterEach(() => vi.restoreAllMocks())
+
+it('keeps executor search mounted and focused while typing a complete name', async () => {
+  const user = userEvent.setup(); renderApp('/owner/executor')
+  const input = await screen.findByLabelText('Tìm người thi hành')
+  await user.type(input, 'Nguyễn Thiện')
+  expect(input).toHaveValue('Nguyễn Thiện')
+  expect(input).toHaveFocus()
+})
 
 async function clickReady(user, name) {
   const button = await screen.findByRole('button', { name, exact: true })

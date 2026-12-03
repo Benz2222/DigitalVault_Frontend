@@ -1,3 +1,4 @@
+import { DEMO_PASSWORD } from '../../mocks/db'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -11,7 +12,7 @@ import { ownerApi } from '../../callapi/ownerApi'
 
 beforeEach(async () => {
   resetOwnerDb()
-  const { tokens } = await auth.login('multi@example.com', 'Owner@123456'); saveTokens(tokens)
+  const { tokens } = await auth.login('multi@example.com', DEMO_PASSWORD); saveTokens(tokens)
 })
 describe('Owner deployed-contract features using local MSW only', () => {
   it('renders a resource error when local validation rejects a malformed deep link synchronously', async () => {
@@ -52,24 +53,24 @@ describe('Owner deployed-contract features using local MSW only', () => {
       await waitFor(() => expect(spy.mock.calls.at(-1)).toEqual([second.id, { page: 1, pageSize: 20 }, expect.any(AbortSignal)]))
     } finally { spy.mockRestore() }
   })
-  it('renders a confirmed /me 2FA status and leaves shared security mutations disabled', async () => {
-    server.use(http.get('*/api/v1/me', () => HttpResponse.json({ id: 6, fullName: 'Profile fixture', email: 'synthetic@example.test', twoFactorEnabled: true, twoFactorMethod: 'Totp' })))
+  it('renders a confirmed /me 2FA status and enables supported account security mutations', async () => {
+    server.use(http.get('*/api/v1/me', () => HttpResponse.json({ id: 6, roles: ['Owner'], fullName: 'Profile fixture', email: 'synthetic@example.test', twoFactorEnabled: true, twoFactorMethod: 'Totp' })))
     renderApp('/owner/security')
-    expect(await screen.findByText('synthetic@example.test', { exact: true })).toBeInTheDocument()
-    expect(screen.getByText('Đã bật · Ứng dụng xác thực', { exact: true })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Quản lý 2FA', exact: true })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Đổi mật khẩu', exact: true })).toBeDisabled()
+    expect((await screen.findAllByText('synthetic@example.test', { exact: true })).length).toBeGreaterThan(0)
+    expect(await screen.findByText('Đã bật · Ứng dụng xác thực', { exact: true })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Quản lý 2FA', exact: true })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Đổi mật khẩu', exact: true })).toBeEnabled()
   })
   it('keeps absent profile 2FA fields unknown rather than claiming disabled', async () => {
-    server.use(http.get('*/api/v1/me', () => HttpResponse.json({ id: 6, email: 'synthetic@example.test' })))
+    server.use(http.get('*/api/v1/me', () => HttpResponse.json({ id: 6, roles: ['Owner'], email: 'synthetic@example.test' })))
     renderApp('/owner/security')
-    await screen.findByText('synthetic@example.test', { exact: true })
-    expect(screen.getByText('Chưa nhận trạng thái xác thực', { exact: true })).toBeInTheDocument()
+    await screen.findAllByText('synthetic@example.test', { exact: true })
+    expect(await screen.findByText('Chưa nhận trạng thái xác thực', { exact: true })).toBeInTheDocument()
     expect(screen.queryByText('Chưa bật', { exact: true })).not.toBeInTheDocument()
   })
   it('shows profile failure and retries instead of falling back to a fake successful status', async () => {
     let calls = 0
-    server.use(http.get('*/api/v1/me', () => ++calls === 1 ? HttpResponse.json({ detail: 'Temporary unavailable' }, { status: 503 }) : HttpResponse.json({ id: 6, email: 'synthetic@example.test', twoFactorEnabled: false })))
+    server.use(http.get('*/api/v1/me', () => ++calls === 2 ? HttpResponse.json({ detail: 'Temporary unavailable' }, { status: 503 }) : HttpResponse.json({ id: 6, roles: ['Owner'], email: 'synthetic@example.test', twoFactorEnabled: false })))
     const user = userEvent.setup(); renderApp('/owner/security')
     await screen.findByRole('heading', { name: 'Chưa thể tải dữ liệu', exact: true })
     await user.click(screen.getByRole('button', { name: 'Thử lại', exact: true }))

@@ -11,6 +11,7 @@ import MockNotice from '../../components/common/MockNotice'
 import { useAuth } from '../../hooks/useAuth'
 import { homePathFor } from '../../utils/roleRoutes'
 import { getPortalPreference } from '../../utils/tokenStorage'
+import { isAppMethod } from '../../utils/twoFactor'
 
 const POINTS = [
   { icon: Archive, title: 'Lưu trữ có tổ chức', text: 'Gom danh sách tài sản số và hướng dẫn bàn giao vào một hồ sơ.' },
@@ -23,13 +24,16 @@ const POINTS = [
  *  - from: trang cần đăng nhập trước đó (quay lại sau khi vào được)
  *  - notice: thông báo xanh (vd vừa đăng ký xong)
  *  - forgot: true → mở sẵn hộp "Lấy lại mật khẩu"
+ *  - challenge: TwoFactorChallengeResponse (đăng nhập Google ở trang đăng ký cần 2FA) → mở sẵn bước nhập mã
  */
 export default function LoginPage() {
   const { status, user } = useAuth()
   const location = useLocation()
   const from = location.state?.from
   const [notice, setNotice] = useState(location.state?.notice ?? '')
-  const [challenge, setChallenge] = useState(null) // { value: LoginChallengeDto, email }
+  const [challenge, setChallenge] = useState(() => ( // { value: TwoFactorChallengeResponse, email }
+    location.state?.challenge ? { value: location.state.challenge, email: '' } : null
+  ))
   const [forgotOpen, setForgotOpen] = useState(Boolean(location.state?.forgot))
 
   if (status === 'checking') return <LoadingScreen />
@@ -59,7 +63,11 @@ export default function LoginPage() {
       {challenge ? (
         <>
           <h2 className="av-auth-card-title">Nhập mã xác thực</h2>
-          <p className="av-muted">Chúng tôi vừa gửi mã gồm 6 chữ số tới <b>{challenge.email}</b>.</p>
+          <p className="av-muted">
+            {isAppMethod(challenge.value.method)
+              ? 'Mở ứng dụng xác thực (Google Authenticator, Authy…) và nhập mã 6 chữ số.'
+              : <>Chúng tôi vừa gửi mã gồm 6 chữ số tới {challenge.email ? <b>{challenge.email}</b> : 'email của bạn'}.</>}
+          </p>
           <TwoFactorForm challenge={challenge.value} onBack={() => setChallenge(null)} />
         </>
       ) : (
@@ -67,7 +75,7 @@ export default function LoginPage() {
           <h2 className="av-auth-card-title">Đăng nhập tài khoản</h2>
           <MockNotice>
             Đang chạy dữ liệu thử. Email: owner@example.com (có mã 2FA), executor@, verifier@, beneficiary@,
-            admin@, multi@example.com · Mật khẩu: <b>Owner@123456</b> · Mã xác thực: <b>123456</b>
+            admin@, multi@example.com · Mật khẩu: <b>Demo-password-2026-vault</b> · Mã xác thực: <b>123456</b>
           </MockNotice>
           <Alert variant="success">{notice}</Alert>
           <LoginForm

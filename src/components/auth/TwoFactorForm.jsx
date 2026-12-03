@@ -2,19 +2,17 @@ import { useState } from 'react'
 import * as authApi from '../../callapi/authApi'
 import { useAuth } from '../../hooks/useAuth'
 import { translateApiError } from '../../utils/apiErrors'
-import { validateOtp } from '../../utils/validators'
+import { isAppMethod } from '../../utils/twoFactor'
+import { normalizeTwoFactorCode, validateTwoFactorCode } from '../../utils/validators'
 import Alert from '../common/Alert'
 import TextField from '../common/TextField'
 
-const TWO_FA_ERRORS = { 400: 'Mã không đúng hoặc đã hết hạn. Hãy thử lại hoặc bấm "Gửi lại mã".' }
-
 /**
  * Bước nhập mã 2FA ngay trong thẻ đăng nhập.
- * challenge: LoginChallengeDto { challengeId, method, expiresAt }. Đăng nhập xong AuthContext tự chuyển trang.
+ * challenge: TwoFactorChallengeResponse { challengeId, method }. Đăng nhập xong AuthContext tự chuyển trang.
  */
 export default function TwoFactorForm({ challenge, onBack }) {
   const { verifyTwoFactor } = useAuth()
-  const [current, setCurrent] = useState(challenge)
   const [code, setCode] = useState('')
   const [error, setError] = useState('')
   const [info, setInfo] = useState('')
@@ -22,15 +20,15 @@ export default function TwoFactorForm({ challenge, onBack }) {
 
   const onSubmit = async (e) => {
     e.preventDefault()
-    const msg = validateOtp(code)
+    const msg = validateTwoFactorCode(code)
     setError(msg)
     setInfo('')
     if (msg) return
     setBusy(true)
     try {
-      await verifyTwoFactor(current.challengeId, code)
+      await verifyTwoFactor(challenge.challengeId, code)
     } catch (err) {
-      setError(translateApiError(err, TWO_FA_ERRORS))
+      setError(translateApiError(err))
       setBusy(false)
     }
   }
@@ -39,7 +37,7 @@ export default function TwoFactorForm({ challenge, onBack }) {
     setBusy(true)
     setError('')
     try {
-      setCurrent(await authApi.resendTwoFactor(current.challengeId))
+      await authApi.resendTwoFactor(challenge.challengeId)
       setInfo('Đã gửi mã mới tới email của bạn.')
     } catch (err) {
       setError(translateApiError(err))
@@ -53,26 +51,34 @@ export default function TwoFactorForm({ challenge, onBack }) {
       <Alert variant="success">{info}</Alert>
       <TextField
         label="Mã xác thực"
-        inputMode="numeric"
         autoComplete="one-time-code"
-        maxLength={8}
+        autoCapitalize="characters"
+        spellCheck={false}
+        maxLength={32}
         placeholder="------"
         inputClassName="is-otp"
         value={code}
         onChange={(e) => {
-          setCode(e.target.value.replace(/\D/g, ''))
+          setCode(normalizeTwoFactorCode(e.target.value))
           setError('')
         }}
         error={error}
         autoFocus
       />
+      <p className="av-muted fs-14" style={{ margin: '-8px 0 16px' }}>
+        Không nhận được mã hoặc mất thiết bị? Nhập <b>mã khôi phục</b> (dạng ABCDE-23456).
+      </p>
       <button type="submit" className="av-btn is-block" disabled={busy}>
         {busy ? 'Đang kiểm tra…' : 'Xác nhận'}
       </button>
       <p className="text-center av-muted mt-3 mb-0">
-        Chưa nhận được mã?{' '}
-        <button type="button" className="av-link-btn" onClick={onResend} disabled={busy}>Gửi lại mã</button>
-        {' · '}
+        {!isAppMethod(challenge.method) && (
+          <>
+            Chưa nhận được mã?{' '}
+            <button type="button" className="av-link-btn" onClick={onResend} disabled={busy}>Gửi lại mã</button>
+            {' · '}
+          </>
+        )}
         <button type="button" className="av-link-btn" onClick={onBack} disabled={busy}>Dùng tài khoản khác</button>
       </p>
     </form>

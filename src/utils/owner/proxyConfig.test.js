@@ -23,6 +23,6 @@ it('blocks restored mock sessions and the legacy refresh route before remote for
   vi.stubEnv('VITE_USE_MOCK', 'false')
   const { bypass } = configure({ mode: 'test' }).server.proxy['/api']
   expect(bypass({ url: '/api/v1/me', headers: { authorization: 'Bearer mock-access-fixture' } })).toBe(false)
-  expect(bypass({ url: '/api/auth/refresh-token', headers: {} })).toBe(false)
+  expect(bypass({ url: '/api/v1/auth/refresh', headers: {} })).toBeUndefined()
   expect(bypass({ url: '/api/v1/me', headers: {} })).toBeUndefined()
 })

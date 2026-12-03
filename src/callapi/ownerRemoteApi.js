@@ -35,7 +35,7 @@ function allocation(dto, vaultId, assetId) {
   return { id: id(dto.allocationId), userId: id(dto.beneficiaryId), vaultId: id(vaultId), assetId: id(assetId), fullName: dto.beneficiaryName, email: dto.beneficiaryEmail, percentage: dto.percentage, points, version: dto.version, status: 'Active' }
 }
 const document = dto => ({ id: id(dto.id), assetId: id(dto.assetId), name: dto.fileName, size: dto.sizeBytes, contentType: dto.contentType, documentType: dto.documentType, createdAt: dto.uploadedAt })
-const assignment = dto => dto == null ? null : ({ id: id(dto.id), userId: id(dto.executorId), fullName: dto.executorName, method: dto.method, status: dto.status, assignedAt: dto.assignedAt, respondedAt: dto.respondedAt, endedAt: dto.endedAt })
+const assignment = dto => dto == null ? null : ({ id: id(dto.assignmentId), userId: id(dto.executorId), fullName: dto.executorName, method: dto.assignmentMethod, status: dto.status, assignedAt: dto.assignedAt, acceptDeadline: dto.acceptDeadline, respondedAt: dto.respondedAt, endedAt: dto.endedAt, endReason: dto.endReason })
 const caseRow = dto => ({ id: id(dto.id), vaultId: id(dto.vaultId), vaultName: dto.vaultName, status: dto.status, requestType: dto.requestType, createdAt: dto.initiatedAt, submittedAt: dto.submittedAt, completedAt: dto.completedAt })
 const auditRow = dto => ({ id: id(dto.id), occurredAt: dto.timestamp, action: dto.action, outcome: dto.result, actorName: dto.actorName, resourceName: dto.entityType ? `${dto.entityType}${dto.entityId == null ? '' : ` #${dto.entityId}`}` : null })
 function metadata(input, isAsset, update = false) {
@@ -101,23 +101,32 @@ export function createDeployedOwnerApi(request) {
     updateAllocation: async (v, a, input) => write('put', `${vaultPath(v)}/allocations/${id(a)}`, percentInput(input, true)),
     revokeAllocation: (v, a) => write('delete', `${vaultPath(v)}/allocations/${id(a)}`),
     executor: async (v, signal) => { const result = await get(`${vaultPath(v)}/executor`, undefined, signal); if (!Object.hasOwn(result, 'current') || result.current === undefined || !Array.isArray(result.history)) throw mismatch(); return { current: assignment(result.current), history: result.history.map(assignment) } },
+    candidates: async (v, params = {}, signal) => get('/owner/executors/eligible', { VaultId: id(v), Search: params.search || undefined, ...paging(params) }, signal).then(result => page(result, row => ({ userId: id(row.userId), fullName: row.fullName }))),
+    nominate: (v, userId) => write('put', `${vaultPath(v)}/executor`, { executorUserId: Number(id(userId)) }),
+    revokeExecutor: v => write('delete', `${vaultPath(v)}/executor`),
+    requestHaltOtp: options => request('post', '/owner/step-up/request', undefined, options),
+    haltCase: async (c, input, options) => {
+      if (!input.reason?.trim() || input.reason.length > 1000 || !/^\d{6}$/.test(input.otpCode)) throw invalid('Nhập lý do tối đa 1000 ký tự và mã OTP 6 chữ số.')
+      return request('post', `/owner/handover-cases/${id(c)}/halt`, { reason: input.reason.trim(), otpCode: input.otpCode }, options)
+    },
     life: signal => get('/owner/proof-of-life', undefined, signal),
     saveLife: async input => { const error = validateLifeSettings(input.intervalDays, input.graceDays); if (error) throw invalid(error); return write('put', '/owner/proof-of-life/settings', { intervalDays: input.intervalDays, graceDays: input.graceDays }) },
     confirmLife: () => write('post', '/owner/proof-of-life/confirm'),
     documents: async (v, a, signal) => ({ items: (await get(`${assetPath(v, a)}/documents`, undefined, signal)).map(document) }),
     upload: async (v, a, file, documentType, options = {}) => { const body = new FormData(); body.append('File', file); body.append('DocumentType', documentType); return document(await request('post', `${assetPath(v, a)}/documents`, body, options)) },
     download: (v, a, d, signal) => request('get', `${assetPath(v, a)}/documents/${id(d)}/content`, undefined, { responseType: 'blob', signal }),
+    removeDocument: (v, a, d) => write('delete', `${assetPath(v, a)}/documents/${id(d)}`),
     activity: (params, signal) => get('/me/activity', paging(params), signal).then(result => page(result, auditRow)),
     accessLog: (v, params = {}, signal) => get(`/owner/vaults/${id(v)}/access-log`, { ...paging(params), ...(params.from ? { From: params.from } : {}), ...(params.to ? { To: params.to } : {}) }, signal).then(result => page(result, auditRow)),
     cases,
     caseOptions: signal => collect('/owner/handover-cases', caseRow, signal),
     profile: async signal => { const result = await get('/me', undefined, signal); return { id: id(result.id), fullName: result.fullName, email: result.email, phone: result.phone, roles: result.roles, hasPassword: result.hasPassword, twoFactorEnabled: result.twoFactorEnabled, twoFactorMethod: result.twoFactorMethod, googleLinked: result.googleLinked } },
-    readiness: unavailable, activateVault: unavailable, candidates: unavailable, nominate: unavailable, revokeExecutor: unavailable, secret: unavailable,
+    readiness: unavailable, activateVault: unavailable, secret: unavailable,
   }
   api.timeline = async (caseId, signal) => {
-    const row = (await api.caseOptions(signal)).items.find(item => item.id === String(caseId))
-    if (!row) throw failure(404, 'OWNER_CASE_NOT_FOUND', 'Không tìm thấy hồ sơ.')
-    return { events: [[row.createdAt, 'Khởi tạo hồ sơ'], [row.submittedAt, 'Nộp hồ sơ'], [row.completedAt, 'Kết thúc xử lý']].filter(([date]) => date).map(([occurredAt, label], index) => ({ id: String(index), label, occurredAt })) }
+    const rows = await get(`/handover-cases/${id(caseId)}/timeline`, undefined, signal)
+    if (!Array.isArray(rows)) throw mismatch()
+    return { events: rows.map(row => ({ id: id(row.historyId), label: row.action, fromStatus: row.fromStatus, toStatus: row.toStatus, actorName: row.actorName, reason: row.reason, occurredAt: row.occurredAt })) }
   }
   return api
 }

@@ -1,3 +1,4 @@
+import { DEMO_PASSWORD } from '../../mocks/db'
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -11,7 +12,7 @@ import { ownerApi } from '../../callapi/ownerApi'
 
 beforeEach(async () => {
   resetOwnerDb()
-  const { tokens } = await auth.login('multi@example.com', 'Owner@123456')
+  const { tokens } = await auth.login('multi@example.com', DEMO_PASSWORD)
   saveTokens(tokens)
 })
 afterEach(() => vi.restoreAllMocks())

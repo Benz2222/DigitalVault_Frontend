@@ -9,15 +9,24 @@ import { AuthContext } from './authContextInstance'
 
 /**
  * status: 'checking' (đang khôi phục phiên sau F5) | 'authenticated' | 'anonymous'
- * user: MeDto { userId, fullName, email, roles, status }
+ * user: { userId, fullName, email, roles } — lấy từ TokenResponse.user (lúc đăng nhập) hoặc GET /me (sau F5)
  */
+function toUser(dto, fallbackRoles = []) {
+  return {
+    userId: dto.id ?? dto.userId ?? null,
+    fullName: dto.fullName ?? '',
+    email: dto.email ?? '',
+    roles: sortRoles(dto.roles?.length ? dto.roles : fallbackRoles),
+  }
+}
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
   const [status, setStatus] = useState(() => (getSession() ? 'checking' : 'anonymous'))
   // Vì sao phiên kết thúc: 'logout' (người dùng chủ động) → không ghi nhớ trang cũ để quay lại.
   const [endReason, setEndReason] = useState(null)
 
-  // F5: còn token → gọi /auth/me để khôi phục người dùng.
+  // F5: còn token → gọi GET /me để khôi phục người dùng.
   useEffect(() => {
     if (status !== 'checking') return undefined
     let cancelled = false
@@ -25,7 +34,9 @@ export function AuthProvider({ children }) {
       .getMe()
       .then((me) => {
         if (cancelled) return
-        setUser({ ...me, roles: sortRoles(me.roles) })
+        const restored = toUser(me, getSession()?.roles)
+        if (restored.roles.length === 0) throw new Error('no-role')
+        setUser(restored)
         setStatus('authenticated')
       })
       .catch(() => {
@@ -50,9 +61,15 @@ export function AuthProvider({ children }) {
   }, [])
 
   const completeLogin = useCallback(async (tokens) => {
-    saveTokens(tokens)
-    const me = await authApi.getMe()
-    const nextUser = { ...me, roles: sortRoles(me.roles?.length ? me.roles : tokens.roles) }
+    const session = saveTokens(tokens)
+    // TokenResponse đã kèm user → không cần gọi thêm /me; BE cũ không có thì mới gọi.
+    const nextUser = tokens.user ? toUser(tokens.user) : toUser(await authApi.getMe(), session.roles)
+    if (nextUser.roles.length === 0) {
+      // Không có vai trò FE biết → không có cổng nào để vào; huỷ phiên vừa tạo thay vì kẹt vòng chuyển trang.
+      clearSession()
+      authApi.logout(tokens.refreshToken, tokens.accessToken).catch(() => {})
+      throw new Error('Tài khoản chưa được cấp vai trò nào. Vui lòng liên hệ quản trị viên.')
+    }
     setUser(nextUser)
     setStatus('authenticated')
     setEndReason(null)
@@ -63,6 +80,16 @@ export function AuthProvider({ children }) {
   const login = useCallback(
     async (email, password) => {
       const result = await authApi.login(email.trim(), password)
+      if (result.challenge) return { challenge: result.challenge }
+      return { user: await completeLogin(result.tokens) }
+    },
+    [completeLogin],
+  )
+
+  /** Đăng nhập bằng idToken của Google. Trả về { user } hoặc { challenge } (cần 2FA) như login. */
+  const loginWithGoogle = useCallback(
+    async (idToken) => {
+      const result = await authApi.googleLogin(idToken)
       if (result.challenge) return { challenge: result.challenge }
       return { user: await completeLogin(result.tokens) }
     },
@@ -96,8 +123,12 @@ export function AuthProvider({ children }) {
   }, [])
 
   const value = useMemo(
-    () => ({ user, status, endReason, isAuthenticated: status === 'authenticated', login, verifyTwoFactor, logout }),
-    [user, status, endReason, login, verifyTwoFactor, logout],
+    () => ({
+      user, status, endReason, isAuthenticated: status === 'authenticated', login, loginWithGoogle, verifyTwoFactor, logout,
+      replaceSession: completeLogin,
+      updateProfile: profile => setUser(current => current ? { ...current, fullName: profile.fullName } : current),
+    }),
+    [user, status, endReason, login, loginWithGoogle, verifyTwoFactor, logout, completeLogin],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

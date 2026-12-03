@@ -1,3 +1,4 @@
+import { DEMO_PASSWORD } from '../mocks/db'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { File as NodeFile } from 'node:buffer'
 import * as auth from './authApi'
@@ -6,12 +7,35 @@ import { ownerDb, resetOwnerDb } from '../mocks/ownerDb'
 import { ownerApi } from './ownerApi'
 
 async function login(email = 'multi@example.com') {
-  const result = await auth.login(email, 'Owner@123456')
+  const result = await auth.login(email, DEMO_PASSWORD)
   saveTokens(result.tokens || await auth.verifyTwoFactor(result.challenge.challengeId, '123456'))
 }
 beforeEach(async () => { resetOwnerDb(); await login() })
 
 describe('Owner API with MSW — MOCK_ONLY blueprint contract', () => {
+  it('isolates both owners after the shared mock user model changed to id', async () => {
+    const mine = (await ownerApi.vaults()).items[0]
+    await login('owner@example.com')
+    const other = (await ownerApi.vaults()).items[0]
+    expect(other.id).not.toBe(mine.id)
+    await expect(ownerApi.updateVault(mine.id, { name: 'Forbidden', version: mine.version })).rejects.toMatchObject({ status: 404 })
+    await login()
+    await expect(ownerApi.vault(other.id)).rejects.toMatchObject({ status: 404 })
+    expect((await ownerApi.vault(mine.id)).name).toBe(mine.name)
+  })
+  it('rejects foreign, expired, reused and state-conflicting halt attempts', async () => {
+    const caseId = ownerDb().cases[0].id
+    await ownerApi.requestHaltOtp()
+    await expect(ownerApi.haltCase(caseId, { reason: 'Still active', otpCode: '123456' })).rejects.toMatchObject({ status: 404 })
+    await login('owner@example.com')
+    await ownerApi.requestHaltOtp()
+    ownerDb().haltChallenges[1].expiresAt = '2000-01-01T00:00:00Z'
+    await expect(ownerApi.haltCase(caseId, { reason: 'Still active', otpCode: '123456' })).rejects.toMatchObject({ code: 'INVALID_OTP' })
+    await ownerApi.requestHaltOtp()
+    await ownerApi.haltCase(caseId, { reason: 'Still active', otpCode: '123456' })
+    expect(ownerDb().haltChallenges[1]).toBeUndefined()
+    await expect(ownerApi.haltCase(caseId, { reason: 'Again', otpCode: '123456' })).rejects.toMatchObject({ status: 409 })
+  })
   it('keeps versioned instruction text out of list responses and rejects stale writes', async () => {
     const v = (await ownerApi.vaults()).items[0], a = (await ownerApi.assets(v.id)).items[0]
     const updated = await ownerApi.saveAssetInstructions(v.id, a.id, { instructions: 'Synthetic instruction text', version: a.version })

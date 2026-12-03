@@ -2,13 +2,14 @@ import { useState } from 'react'
 import { ownerStatusLabel, ownerTimelineLabel } from './labels'
 import { Link, useParams } from 'react-router-dom'
 import { Table } from 'react-bootstrap'
-import { Bell, GitBranch } from 'lucide-react'
+import { GitBranch } from 'lucide-react'
 import { useAuth } from '../../hooks/useAuth'
 import { useOwner } from '../../contexts/ownerContext'
 import { useOwnerResource } from '../../hooks/owner/useOwnerResource'
 import { dateLabel } from '../../utils/owner/rules'
 import OwnerAsyncState from '../../components/owner/OwnerAsyncState'
 import OwnerAccessDateFilter from '../../components/owner/OwnerAccessDateFilter'
+import OwnerEmergencyHalt from '../../components/owner/OwnerEmergencyHalt'
 
 function HistoryPagination({ resource, page, setPage, noun }) {
   if (!resource.data || resource.data.totalCount <= 20 && page === 1) return null
@@ -21,12 +22,10 @@ export function OwnerHandoversPage() {
   return <><header className="own-heading"><div><span className="own-eyebrow">QUY TRÌNH CỦA BẠN</span><h1>Hồ sơ bàn giao</h1><p>Theo dõi tiến trình bàn giao của các kho bạn sở hữu.</p></div></header><OwnerAsyncState resource={cases} empty={cases.data?.items.length === 0 ? 'Chưa có hồ sơ bàn giao' : null}><section className="own-panel own-table-wrap" tabIndex={0} role="region" aria-label="Danh sách hồ sơ bàn giao"><Table><caption className="visually-hidden">Hồ sơ bàn giao của bạn</caption><thead><tr><th>Kho lưu trữ</th><th>Trạng thái</th><th>Thời điểm · UTC+7</th><th>Chi tiết</th></tr></thead><tbody>{cases.data?.items.map(record => <tr key={record.id}><td>{record.vaultName}</td><td><span className="own-status">{ownerStatusLabel(record.status)}</span></td><td>{dateLabel(record.createdAt)}</td><td><Link className="own-text-link" to={`/owner/handovers/${record.id}`}>Xem tiến trình →</Link></td></tr>)}</tbody></Table></section><HistoryPagination resource={cases} page={page} setPage={setPage} noun="Hồ sơ" /></OwnerAsyncState><div className="own-note">Bạn có thể theo dõi hồ sơ. Việc phê duyệt pháp lý và nộp giấy chứng tử thuộc trách nhiệm của bên được phân công.</div></>
 }
 export function OwnerHandoverDetailsPage() {
+  const { reloadVaults } = useOwner()
   const { caseId } = useParams(), timeline = useOwnerResource('timeline', caseId), cases = useOwnerResource('caseOptions')
   const record = cases.data?.items.find(c => c.id === caseId)
-  return <><header className="own-heading"><div><Link className="own-text-link" to="/owner/handovers">← Danh sách hồ sơ</Link><h1>Tiến trình bàn giao</h1><p>{record?.vaultName || 'Hồ sơ của bạn'}</p></div><span className="own-status">{record ? ownerStatusLabel(record.status) : cases.loading ? 'Đang tải' : 'Chưa nhận trạng thái'}</span></header>{cases.error && <OwnerAsyncState resource={cases} />}<OwnerAsyncState resource={timeline}><div className="own-columns"><section className="own-panel own-pad"><h2>Lịch sử trạng thái</h2><ol className="own-timeline">{timeline.data?.events.map(event => <li key={event.id}><GitBranch /><div><strong>{ownerTimelineLabel(event.label)}</strong><p>{dateLabel(event.occurredAt)}</p></div></li>)}</ol></section><aside className="own-panel own-pad"><h2>Yêu cầu dừng hồ sơ</h2><p>Chỉ có thể yêu cầu dừng trước khi hồ sơ được phê duyệt và sau khi xác minh bổ sung.</p><button className="own-btn danger" disabled>Dừng hồ sơ</button><div className="own-note">Yêu cầu dừng hiện chưa khả dụng vì bước xác minh bổ sung chưa được hỗ trợ.</div></aside></div></OwnerAsyncState></>
-}
-export function OwnerNotificationsDependencyPage() {
-  return <><header className="own-heading"><div><span className="own-eyebrow">CẬP NHẬT QUAN TRỌNG</span><h1>Thông báo</h1><p>Theo dõi các cập nhật liên quan đến tài khoản và kho của bạn.</p></div><Bell size={24} /></header><section className="own-panel own-pad"><h2>Thông báo hiện chưa khả dụng</h2><p>Bạn chưa thể xem thông báo tại đây.</p><div className="own-note">Chưa tải được dữ liệu thông báo để xác định bạn có cập nhật mới hay không.</div></section></>
+  return <><header className="own-heading"><div><Link className="own-text-link" to="/owner/handovers">← Danh sách hồ sơ</Link><h1>Tiến trình bàn giao</h1><p>{record?.vaultName || 'Hồ sơ của bạn'}</p></div><span className="own-status">{record ? ownerStatusLabel(record.status) : cases.loading ? 'Đang tải' : 'Chưa nhận trạng thái'}</span></header>{cases.error && <OwnerAsyncState resource={cases} />}<OwnerAsyncState resource={timeline}><div className="own-columns"><section className="own-panel own-pad"><h2>Lịch sử trạng thái</h2><ol className="own-timeline">{timeline.data?.events.map(event => <li key={event.id}><GitBranch /><div><strong>{ownerTimelineLabel(event.label)}</strong><p>{dateLabel(event.occurredAt)}{event.actorName && ` · ${event.actorName}`}</p>{event.toStatus && <p>{ownerStatusLabel(event.toStatus)}</p>}{event.reason && <p>{event.reason}</p>}</div></li>)}</ol></section><aside className="own-panel own-pad"><h2>Yêu cầu dừng hồ sơ</h2><p>Chỉ có thể yêu cầu dừng trước khi hồ sơ được phê duyệt và sau khi xác minh bổ sung.</p><OwnerEmergencyHalt record={record} onRefresh={() => { timeline.reload(); cases.reload(); reloadVaults() }} /></aside></div></OwnerAsyncState></>
 }
 export function OwnerPlansAuditPage() {
   return <><header className="own-heading"><div><span className="own-eyebrow">DỊCH VỤ CỦA BẠN</span><h1>Gói dịch vụ</h1><p>Chưa có thông tin gói dịch vụ được xác nhận.</p></div></header><section className="own-panel own-pad"><h2>Chưa thể chọn hoặc thanh toán gói</h2><p>Giá, quyền lợi và trạng thái đăng ký chưa được cung cấp. Không có giao dịch nào được thực hiện tại đây.</p><Link className="own-btn secondary" to="/owner/assets">Về kho tài sản</Link></section></>

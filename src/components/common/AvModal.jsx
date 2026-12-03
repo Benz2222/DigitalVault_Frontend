@@ -5,6 +5,7 @@ import { X } from 'lucide-react'
 /** Khung modal chung theo design system (head / body / foot). */
 export default function AvModal({ show, onHide, title, subtitle, size, footer, children, backdrop = 'static', className = '', closeDisabled = false, onKeyDown }) {
   const titleId = useId()
+  const sizeClass = size === 'sm' ? 'is-sm' : size === 'lg' ? 'is-lg' : ''
   return (
     <Modal
       show={show}
@@ -12,7 +13,7 @@ export default function AvModal({ show, onHide, title, subtitle, size, footer, c
       onKeyDown={onKeyDown}
       centered
       backdrop={backdrop}
-      className={`av-modal ${size === 'sm' ? 'is-sm' : ''} ${className}`}
+      className={`av-modal ${sizeClass} ${className}`.trim()}
       aria-labelledby={titleId}
     >
       <div className="av-modal-head">

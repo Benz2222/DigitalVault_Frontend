@@ -1,14 +1,16 @@
-// Kiểm tra sớm phía FE, bám theo giới hạn DataAnnotations trong swagger. BE luôn kiểm tra lại.
+// Kiểm tra sớm phía FE, bám theo swagger BE /api/v1 (minLength/maxLength + mô tả mật khẩu). BE luôn kiểm tra lại.
 export const LIMITS = Object.freeze({
   fullName: 100,
   email: 150,
   phone: 20,
   identityNumber: 20,
   passwordMin: 12,
-  passwordMax: 1024,
+  passwordMax: 128,
 })
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const HAS_LETTER = /\p{L}/u
+const HAS_DIGIT = /\d/
 
 export function validateEmail(value) {
   const v = (value ?? '').trim()
@@ -23,14 +25,14 @@ export function validateLoginPassword(value) {
   return value ? '' : 'Vui lòng nhập mật khẩu.'
 }
 
-/** Mật khẩu mới: ≥ 12 ký tự, có chữ số và ký tự đặc biệt. */
+/** Mật khẩu mới theo BE: 12–128 ký tự, có ít nhất một chữ cái và một chữ số (không bắt ký tự đặc biệt). */
 export function validateNewPassword(value) {
   const v = value ?? ''
   if (!v) return 'Vui lòng nhập mật khẩu.'
   if (v.length < LIMITS.passwordMin) return `Mật khẩu tối thiểu ${LIMITS.passwordMin} ký tự.`
   if (v.length > LIMITS.passwordMax) return `Mật khẩu tối đa ${LIMITS.passwordMax} ký tự.`
-  if (!/\d/.test(v)) return 'Mật khẩu phải có ít nhất một chữ số.'
-  if (!/[^A-Za-z0-9]/.test(v)) return 'Mật khẩu phải có ít nhất một ký tự đặc biệt.'
+  if (!HAS_LETTER.test(v)) return 'Mật khẩu phải có ít nhất một chữ cái.'
+  if (!HAS_DIGIT.test(v)) return 'Mật khẩu phải có ít nhất một chữ số.'
   return ''
 }
 
@@ -38,9 +40,12 @@ export function validateNewPassword(value) {
 export function passwordChecks(value) {
   const v = value ?? ''
   return [
-    { label: `Ít nhất ${LIMITS.passwordMin} ký tự`, ok: v.length >= LIMITS.passwordMin },
-    { label: 'Có ít nhất một chữ số', ok: /\d/.test(v) },
-    { label: 'Có ít nhất một ký tự đặc biệt (ví dụ @, #, !)', ok: /[^A-Za-z0-9]/.test(v) },
+    {
+      label: `Từ ${LIMITS.passwordMin} đến ${LIMITS.passwordMax} ký tự`,
+      ok: v.length >= LIMITS.passwordMin && v.length <= LIMITS.passwordMax,
+    },
+    { label: 'Có ít nhất một chữ cái', ok: HAS_LETTER.test(v) },
+    { label: 'Có ít nhất một chữ số', ok: HAS_DIGIT.test(v) },
   ]
 }
 
@@ -56,7 +61,7 @@ export function validateFullName(value) {
   return ''
 }
 
-/** Số điện thoại: tuỳ chọn. */
+/** Số điện thoại: tuỳ chọn (dùng cho trang hồ sơ PUT /me sau này). */
 export function validatePhone(value) {
   const v = (value ?? '').trim()
   if (!v) return ''
@@ -85,18 +90,27 @@ export function validateOtp(value) {
   return ''
 }
 
-/** Dữ liệu gửi BE theo RegisterInput (bỏ trường tuỳ chọn rỗng, CCCD bỏ khoảng trắng). */
+/** Ký tự được gõ vào ô mã 2FA: chữ số, chữ cái, dấu "-" (mã khôi phục dạng ABCDE-23456), viết hoa. */
+export function normalizeTwoFactorCode(value) {
+  return (value ?? '').toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 32)
+}
+
+/** Mã 2FA theo BE: mã 6 chữ số, hoặc mã khôi phục (tối đa 32 ký tự, vd ABCDE-23456). */
+export function validateTwoFactorCode(value) {
+  const v = (value ?? '').trim()
+  if (!v) return 'Vui lòng nhập mã xác thực.'
+  if (/^\d+$/.test(v)) return v.length === 6 ? '' : 'Mã xác thực gồm 6 chữ số.'
+  if (/^[A-Z0-9]+(-[A-Z0-9]+)+$/i.test(v) && v.length <= 32) return ''
+  return 'Mã không hợp lệ. Nhập mã 6 chữ số hoặc mã khôi phục dạng ABCDE-23456.'
+}
+
+/** Dữ liệu gửi BE theo RegisterRequest { fullName, email, password }. */
 export function toRegisterInput(form) {
-  const input = {
+  return {
     fullName: form.fullName.trim(),
     email: form.email.trim(),
     password: form.password,
-    confirmPassword: form.confirmPassword,
   }
-  if (form.phone.trim()) input.phone = form.phone.trim()
-  const cccd = normalizeIdentityNumber(form.identityNumber)
-  if (cccd) input.identityNumber = cccd
-  return input
 }
 
 /** Chạy một bộ quy tắc { field: () => message } và trả về object lỗi (rỗng nếu hợp lệ). */

@@ -50,7 +50,7 @@ const mockOwnerApi = {
   updateAllocation: (vaultId, allocationId, input) => request('put', `${vaultPath(vaultId)}/allocations/${id(allocationId)}`, input),
   revokeAllocation: (vaultId, allocationId) => request('delete', `${vaultPath(vaultId)}/allocations/${id(allocationId)}`),
   executor: (vaultId, signal) => get(`${vaultPath(vaultId)}/executor`, undefined, signal),
-  candidates: (vaultId, signal) => get('/owner/executors/eligible', { vaultId }, signal),
+  candidates: (vaultId, params = {}, signal) => get('/owner/executors/eligible', { vaultId, ...params }, signal),
   nominate: (vaultId, executorUserId) => request('put', `${vaultPath(vaultId)}/executor`, { executorUserId }),
   revokeExecutor: (vaultId) => request('delete', `${vaultPath(vaultId)}/executor`),
   life: (signal) => get('/owner/proof-of-life', undefined, signal),
@@ -65,10 +65,13 @@ const mockOwnerApi = {
   cases: (params, signal) => get('/owner/handover-cases', params, signal),
   caseOptions: (signal) => collectPages('/owner/handover-cases', signal),
   timeline: (caseId, signal) => get(`/handover-cases/${id(caseId)}/timeline`, undefined, signal),
+  requestHaltOtp: options => request('post', '/owner/step-up/request', undefined, options),
+  haltCase: (caseId, input, options) => request('post', `/owner/handover-cases/${id(caseId)}/halt`, { reason: input.reason, otpCode: input.otpCode }, options),
+  removeDocument: (vaultId, assetId, documentId) => request('delete', `${assetPath(vaultId, assetId)}/documents/${id(documentId)}`),
   activity: (params, signal) => get('/me/activity', params, signal),
   accessLog: (vaultId, params, signal) => get(`/owner/vaults/${id(vaultId)}/access-log`, params, signal),
 }
 
 // No hybrid fallback: real mode never routes missing endpoints into MSW or legacy simulation.
 export const ownerApi = USE_MOCK ? mockOwnerApi : createDeployedOwnerApi(request)
-export const ownerCapabilities = Object.freeze({ readiness: USE_MOCK, executorManagement: USE_MOCK, instructions: true })
+export const ownerCapabilities = Object.freeze({ readiness: USE_MOCK, executorManagement: true, instructions: true })

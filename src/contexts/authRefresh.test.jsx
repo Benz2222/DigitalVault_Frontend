@@ -1,11 +1,12 @@
+import { DEMO_PASSWORD } from '../mocks/db'
 import { act, render, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
-import { AuthProvider } from '../../../src/contexts/AuthContext'
-import { useAuth } from '../../../src/hooks/useAuth'
-import axiosClient from '../../../src/callapi/axiosClient'
-import { server } from '../../../src/mocks/server'
-import { getSession } from '../../../src/utils/tokenStorage'
+import { AuthProvider } from '../contexts/AuthContext'
+import { useAuth } from '../hooks/useAuth'
+import axiosClient from '../callapi/axiosClient'
+import { server } from '../mocks/server'
+import { getSession } from '../utils/tokenStorage'
 
 function deferred() {
   let resolve
@@ -20,18 +21,18 @@ async function setupPendingRefresh() {
     return <output>{auth.status}:{auth.user?.userId ?? 'none'}</output>
   }
   render(<AuthProvider><Probe /></AuthProvider>)
-  await act(async () => { await auth.login('executor@example.com', 'Owner@123456') })
+  await act(async () => { await auth.login('executor@example.com', DEMO_PASSWORD) })
   await waitFor(() => expect(auth.user?.userId).toBe(2))
 
   const started = deferred()
   const release = deferred()
   server.use(
-    http.get('*/api/security-probe', ({ request }) => (
+    http.get('*/api/v1/security-probe', ({ request }) => (
       request.headers.get('Authorization') === 'Bearer fixture-refreshed-A'
         ? HttpResponse.json({ ok: true })
         : new HttpResponse(null, { status: 401 })
     )),
-    http.post('*/api/auth/refresh-token', async () => {
+    http.post('*/api/v1/auth/refresh', async () => {
       started.resolve()
       await release.promise
       return HttpResponse.json({
@@ -75,7 +76,7 @@ describe('Shared authentication: pending refresh session ownership', () => {
   it('regression_RefreshFinishesAfterNewLogin_PreservesNewAccount', async () => {
     const pending = await setupPendingRefresh()
     await act(async () => { pending.auth().logout() })
-    await act(async () => { await pending.auth().login('beneficiary@example.com', 'Owner@123456') })
+    await act(async () => { await pending.auth().login('beneficiary@example.com', DEMO_PASSWORD) })
     expect(pending.auth().user?.userId).toBe(4)
     expect(getSession()?.userId).toBe(4)
     pending.release()

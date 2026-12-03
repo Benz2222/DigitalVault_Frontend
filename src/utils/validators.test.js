@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   collectErrors, passwordChecks, toRegisterInput, validateConfirmPassword, validateEmail, validateFullName,
   validateIdentityNumber, validateNewPassword, validateOtp, validatePhone,
+  normalizeTwoFactorCode, validateTwoFactorCode,
 } from './validators'
 
 describe('validateEmail', () => {
@@ -12,10 +13,12 @@ describe('validateEmail', () => {
 })
 
 describe('validateNewPassword', () => {
-  it('validateNewPassword_Short_Rejected', () => expect(validateNewPassword('Ab@1')).toMatch(/12/))
-  it('validateNewPassword_NoDigit_Rejected', () => expect(validateNewPassword('Abcdefghijk@')).toMatch(/chữ số/))
-  it('validateNewPassword_NoSpecial_Rejected', () => expect(validateNewPassword('Abcdefghijk1')).toMatch(/đặc biệt/))
-  it('validateNewPassword_Valid_NoError', () => expect(validateNewPassword('Owner@123456')).toBe(''))
+  it('validateNewPassword_Under12_Rejected', () => expect(validateNewPassword('Abcdefgh123')).toMatch(/12/))
+  it('validateNewPassword_Exactly12LettersAndDigits_Valid', () => expect(validateNewPassword('abcdefgh1234')).toBe(''))
+  it('validateNewPassword_Over128_Rejected', () => expect(validateNewPassword(`a1${'x'.repeat(127)}`)).toMatch(/128/))
+  it('validateNewPassword_NoDigit_Rejected', () => expect(validateNewPassword('a'.repeat(12))).toMatch(/chữ số/))
+  it('validateNewPassword_NoLetter_Rejected', () => expect(validateNewPassword('1'.repeat(12))).toMatch(/chữ cái/))
+  it('validateNewPassword_LettersAndDigitsNoSpecial_Valid', () => expect(validateNewPassword('matkhaudaihon20kytu2026')).toBe(''))
 })
 
 describe('other validators', () => {
@@ -29,18 +32,19 @@ describe('other validators', () => {
 })
 
 describe('toRegisterInput', () => {
-  it('toRegisterInput_OptionalEmpty_FieldsOmittedAndTrimmed', () => {
-    const input = toRegisterInput({
-      fullName: ' An ', email: ' a@b.vn ', phone: ' ', identityNumber: '', password: 'p', confirmPassword: 'p',
-    })
-    expect(input).toEqual({ fullName: 'An', email: 'a@b.vn', password: 'p', confirmPassword: 'p' })
+  it('toRegisterInput_OnlyBeFields_Trimmed', () => {
+    const input = toRegisterInput({ fullName: ' An ', email: ' a@b.vn ', password: 'p', confirmPassword: 'p', agree: true })
+    expect(input).toEqual({ fullName: 'An', email: 'a@b.vn', password: 'p' })
   })
-  it('toRegisterInput_IdentityWithSpaces_Normalized', () => {
-    const input = toRegisterInput({
-      fullName: 'An', email: 'a@b.vn', phone: '0901234567', identityNumber: '0790 1234 5678', password: 'p', confirmPassword: 'p',
-    })
-    expect(input.identityNumber).toBe('079012345678')
-    expect(input.phone).toBe('0901234567')
+})
+
+describe('validateTwoFactorCode', () => {
+  it('validateTwoFactorCode_SixDigits_Valid', () => expect(validateTwoFactorCode('123456')).toBe(''))
+  it('validateTwoFactorCode_FiveDigits_Rejected', () => expect(validateTwoFactorCode('12345')).toMatch(/6 chữ số/))
+  it('validateTwoFactorCode_RecoveryCode_Valid', () => expect(validateTwoFactorCode('ABCDE-23456')).toBe(''))
+  it('validateTwoFactorCode_Garbage_Rejected', () => expect(validateTwoFactorCode('ABC')).toMatch(/mã khôi phục/))
+  it('normalizeTwoFactorCode_LowercaseAndSpaces_UppercasedAndStripped', () => {
+    expect(normalizeTwoFactorCode(' abcde-2345 6 ')).toBe('ABCDE-23456')
   })
 })
 
@@ -52,9 +56,9 @@ describe('collectErrors', () => {
 
 describe('passwordChecks', () => {
   it('passwordChecks_PartialPassword_OnlyMetRulesOk', () => {
-    expect(passwordChecks('abc1').map((c) => c.ok)).toEqual([false, true, false])
+    expect(passwordChecks('abc').map((c) => c.ok)).toEqual([false, true, false])
   })
   it('passwordChecks_ValidPassword_AllOk', () => {
-    expect(passwordChecks('Owner@123456').every((c) => c.ok)).toBe(true)
+    expect(passwordChecks('matkhaudaihon20kytu2026').every((c) => c.ok)).toBe(true)
   })
 })

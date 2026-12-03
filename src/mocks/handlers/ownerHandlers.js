@@ -1,5 +1,6 @@
 import { http, HttpResponse } from 'msw'
-import { db } from '../db'
+import { db, DEMO_OTP } from '../db'
+import { userFromRequest } from '../helpers'
 import { ownerDb } from '../ownerDb'
 import { canEditVault, CATEGORY_LABELS, parsePercentage, validateDocument, validateLifeSettings } from '../../utils/owner/rules'
 
@@ -13,14 +14,13 @@ function page(items, url) {
   return { items: items.slice((current - 1) * pageSize, current * pageSize), totalCount: items.length, page: current, pageSize }
 }
 function actor(request, requireOwner = true) {
-  const token = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '')
-  const user = db().users.find(u => u.userId === db().accessTokens[token])
+  const user = userFromRequest(request)
   if (!user || user.status !== 'Active') fail(401, 'Phiên đăng nhập không hợp lệ.')
   if (requireOwner && !user.roles.includes('Owner')) fail(403, 'Tài khoản không có quyền Owner.')
   return user
 }
 function vaultFor(id, user) {
-  return ownerDb().vaults.find(v => v.id === id && v.ownerId === user.userId && v.status !== 'Removed') || fail(404, 'Không tìm thấy kho.')
+  return ownerDb().vaults.find(v => v.id === id && v.ownerId === user.id && v.status !== 'Removed') || fail(404, 'Không tìm thấy kho.')
 }
 function assetFor(vaultId, id) {
   return ownerDb().assets.find(a => a.id === id && a.vaultId === vaultId && a.status !== 'Removed') || fail(404, 'Không tìm thấy tài sản.')
@@ -44,7 +44,7 @@ function readiness(vault) {
   const checks = [
     { label: 'Có ít nhất một tài sản Active', passed: assets.length > 0 },
     { label: 'Mỗi tài sản Active được phân bổ đủ 100%', passed: assets.length > 0 && assets.every(a => pointsFor(a.id) === 10000) },
-    { label: 'Người được phân bổ đang Active', passed: ownerDb().allocations.filter(a => a.vaultId === vault.id && a.status === 'Active').every(a => db().users.some(u => u.userId === a.userId && u.status === 'Active')) },
+    { label: 'Người được phân bổ đang Active', passed: ownerDb().allocations.filter(a => a.vaultId === vault.id && a.status === 'Active').every(a => db().users.some(u => u.id === a.userId && u.status === 'Active')) },
   ]
   return { ready: checks.every(c => c.passed), checks }
 }
@@ -65,22 +65,22 @@ function allocation(vault, assetIds, input, user) {
   const email = String(input.email || '').trim().toLowerCase()
   const beneficiary = db().users.find(u => u.email.toLowerCase() === email && u.status === 'Active')
   const points = parsePercentage(input.percentage)
-  if (!beneficiary || beneficiary.userId === user.userId) fail(422, 'Email phải thuộc tài khoản Active khác với chủ sở hữu.')
-  if (ownerDb().executors[vault.id]?.current?.userId === beneficiary.userId) fail(422, 'Người thi hành hiện tại không thể đồng thời là người thụ hưởng của kho.')
+  if (!beneficiary || beneficiary.id === user.id) fail(422, 'Email phải thuộc tài khoản Active khác với chủ sở hữu.')
+  if (ownerDb().executors[vault.id]?.current?.userId === beneficiary.id) fail(422, 'Người thi hành hiện tại không thể đồng thời là người thụ hưởng của kho.')
   if (!points || !assetIds.length) fail(422, 'Tỷ lệ hoặc danh sách tài sản không hợp lệ.')
   if (assetIds.some(id => pointsFor(id) + points > 10000)) fail(409, 'Tổng phân bổ vượt 100%. Tải lại ma trận trước khi sửa.')
-  const rows = assetIds.map(assetId => ({ id: crypto.randomUUID(), vaultId: vault.id, assetId, userId: beneficiary.userId, fullName: beneficiary.fullName, email, points, percentage: points / 100, status: 'Active', version: crypto.randomUUID() }))
+  const rows = assetIds.map(assetId => ({ id: crypto.randomUUID(), vaultId: vault.id, assetId, userId: beneficiary.id, fullName: beneficiary.fullName, email, points, percentage: points / 100, status: 'Active', version: crypto.randomUUID() }))
   ownerDb().allocations.push(...rows)
   return rows
 }
 function lifeFor(user) {
-  if (!ownerDb().life[user.userId]) {
+  if (!ownerDb().life[user.id]) {
     const last = new Date(); last.setDate(last.getDate() - 5)
-    ownerDb().life[user.userId] = { intervalDays: 90, graceDays: 30, lastConfirmedAt: last.toISOString(), nextDueAt: new Date(+last + 90 * 86400000).toISOString(), responseDeadlineAt: new Date(+last + 120 * 86400000).toISOString(), status: 'Active' }
+    ownerDb().life[user.id] = { intervalDays: 90, graceDays: 30, lastConfirmedAt: last.toISOString(), nextDueAt: new Date(+last + 90 * 86400000).toISOString(), responseDeadlineAt: new Date(+last + 120 * 86400000).toISOString(), status: 'Active' }
   }
-  return ownerDb().life[user.userId]
+  return ownerDb().life[user.id]
 }
-function audit(user, label) { ownerDb().events.unshift({ id: crypto.randomUUID(), ownerId: user.userId, action: label, occurredAt: iso(), outcome: 'Success' }) }
+function audit(user, label) { ownerDb().events.unshift({ id: crypto.randomUUID(), ownerId: user.id, action: label, occurredAt: iso(), outcome: 'Success' }) }
 const json = (value, status = 200) => HttpResponse.json(value, { status })
 
 // All projections and mock limits are documented MOCK_ONLY; never a security or encryption service.
@@ -90,7 +90,26 @@ export const ownerHandlers = [http.all('*/api/v1/*', async ({ request }) => {
     const parts = url.pathname.split('/api/v1/')[1].split('/').map(decodeURIComponent), method = request.method
     const user = actor(request, parts[0] !== 'me')
     const input = ['POST', 'PUT', 'PATCH'].includes(method) && !request.headers.get('content-type')?.includes('multipart') ? await request.json().catch(() => ({})) : {}
-    if (parts.join('/') === 'me' && method === 'GET') return json({ id: user.userId, fullName: user.fullName, email: user.email, phone: user.phone, roles: user.roles, hasPassword: Boolean(user.password), twoFactorEnabled: user.twoFactorEnabled, twoFactorMethod: user.twoFactorEnabled ? 'Email' : null, googleLinked: false })
+    if (parts.join('/') === 'me' && method === 'GET') return json({ id: user.id, fullName: user.fullName, email: user.email, phone: user.phone, roles: user.roles, hasPassword: Boolean(user.password), twoFactorEnabled: user.twoFactorEnabled, twoFactorMethod: user.twoFactorEnabled ? 'Email' : null, googleLinked: false })
+    if (parts.join('/') === 'owner/step-up/request' && method === 'POST') {
+      store.haltChallenges ||= {}
+      const expiresAt = new Date(Date.now() + 5 * 60000).toISOString()
+      store.haltChallenges[user.id] = { expiresAt }
+      return json({ expiresAt })
+    }
+    if (parts[0] === 'owner' && parts[1] === 'handover-cases' && parts[3] === 'halt' && method === 'POST') {
+      const record = store.cases.find(c => c.id === parts[2] && c.ownerId === user.id) || fail(404, 'Không tìm thấy hồ sơ.')
+      if (!['Pending_Executor', 'Draft', 'Pending_Legal', 'Additional_Info'].includes(record.status)) fail(409, 'Trạng thái hồ sơ không cho phép dừng.')
+      if (!input.reason?.trim() || input.reason.length > 1000) fail(400, 'Nhập lý do tối đa 1000 ký tự.')
+      const challenge = store.haltChallenges?.[user.id]
+      if (!challenge || Date.parse(challenge.expiresAt) <= Date.now() || input.otpCode !== DEMO_OTP) fail(400, 'OTP không hợp lệ hoặc đã hết hạn.', 'INVALID_OTP')
+      delete store.haltChallenges[user.id]
+      record.status = 'Cancelled'; record.haltedAt = iso(); record.reason = input.reason.trim()
+      const vault = vaultFor(record.vaultId, user); vault.status = 'Active'; updated(vault)
+      const life = lifeFor(user); life.status = 'Active'; life.lastConfirmedAt = iso(); life.nextDueAt = new Date(Date.now() + life.intervalDays * 86400000).toISOString()
+      audit(user, 'Dừng khẩn cấp hồ sơ')
+      return json({ caseId: record.id, caseNumber: 'MOCK-CASE', status: record.status, vaultId: vault.id, vaultStatus: vault.status, haltedAt: record.haltedAt, reason: record.reason })
+    }
     if (parts.join('/') === 'owner/proof-of-life' && method === 'GET') return json({ ...lifeFor(user), serverNow: iso() })
     if (parts.join('/') === 'owner/proof-of-life/settings' && method === 'PUT') {
       const validation = validateLifeSettings(input.intervalDays, input.graceDays)
@@ -102,15 +121,15 @@ export const ownerHandlers = [http.all('*/api/v1/*', async ({ request }) => {
       const life = lifeFor(user); life.lastConfirmedAt = iso(); life.nextDueAt = new Date(Date.parse(life.lastConfirmedAt) + life.intervalDays * 86400000).toISOString(); life.responseDeadlineAt = new Date(Date.parse(life.nextDueAt) + life.graceDays * 86400000).toISOString(); life.status = 'Active'
       audit(user, 'Xác nhận còn hoạt động'); return json(life)
     }
-    if (parts.join('/') === 'owner/handover-cases' && method === 'GET') return json(page(store.cases.filter(c => c.ownerId === user.userId), url))
+    if (parts.join('/') === 'owner/handover-cases' && method === 'GET') return json(page(store.cases.filter(c => c.ownerId === user.id), url))
     if (parts[0] === 'handover-cases' && parts[2] === 'timeline' && method === 'GET') {
-      const record = store.cases.find(c => c.id === parts[1] && c.ownerId === user.userId) || fail(404, 'Không tìm thấy hồ sơ.')
+      const record = store.cases.find(c => c.id === parts[1] && c.ownerId === user.id) || fail(404, 'Không tìm thấy hồ sơ.')
       return json({ events: [{ id: 'open', label: 'Hệ thống mở yêu cầu xem xét', occurredAt: record.createdAt }, { id: 'current', label: record.status, occurredAt: record.createdAt }] })
     }
     if (parts[0] === 'owner' && parts[1] === 'handover-cases') fail(403, 'Chưa có contract step-up Owner. Không thể dừng hồ sơ.', 'OWNER_STEP_UP_REQUIRED')
-    if (parts.join('/') === 'me/activity') return json(page(store.events.filter(e => e.ownerId === user.userId).map(({ ownerId: _owner, ...event }) => event), url))
+    if (parts.join('/') === 'me/activity') return json(page(store.events.filter(e => e.ownerId === user.id).map(({ ownerId: _owner, ...event }) => event), url))
     if (parts[0] === 'owner' && parts[1] === 'executors') {
-      const vault = vaultFor(url.searchParams.get('vaultId'), user); return json({ items: eligible(vault) })
+      const vault = vaultFor(url.searchParams.get('vaultId'), user); return json(page(eligible(vault).filter(row => row.fullName.toLocaleLowerCase('vi-VN').includes((url.searchParams.get('search') || '').toLocaleLowerCase('vi-VN'))), url))
     }
     if (parts[0] === 'owner' && parts[1] === 'vaults' && parts[3] === 'access-log') {
       vaultFor(parts[2], user)
@@ -120,8 +139,8 @@ export const ownerHandlers = [http.all('*/api/v1/*', async ({ request }) => {
     }
     if (parts[0] !== 'vaults') fail(404, 'Chưa có endpoint này trong mock contract Owner.')
     if (parts.length === 1) {
-      if (method === 'GET') return json(page(store.vaults.filter(v => v.ownerId === user.userId && v.status !== 'Removed').map(vaultSummary), url))
-      if (method === 'POST') { name(input); const vault = { id: crypto.randomUUID(), ownerId: user.userId, name: input.name.trim(), description: String(input.description || ''), status: 'Draft', version: crypto.randomUUID(), updatedAt: iso() }; store.vaults.push(vault); audit(user, 'Tạo kho lưu trữ'); return json(safeVault(vault), 201) }
+      if (method === 'GET') return json(page(store.vaults.filter(v => v.ownerId === user.id && v.status !== 'Removed').map(vaultSummary), url))
+      if (method === 'POST') { name(input); const vault = { id: crypto.randomUUID(), ownerId: user.id, name: input.name.trim(), description: String(input.description || ''), status: 'Draft', version: crypto.randomUUID(), updatedAt: iso() }; store.vaults.push(vault); audit(user, 'Tạo kho lưu trữ'); return json(safeVault(vault), 201) }
     }
     const vault = vaultFor(parts[1], user)
     if (parts.length === 2) {
@@ -185,6 +204,7 @@ export const ownerHandlers = [http.all('*/api/v1/*', async ({ request }) => {
         const record = { id: crypto.randomUUID(), assetId: asset.id, name: file.name, size: file.size, contentType: file.type || 'application/octet-stream', documentType, createdAt: iso(), protection: 'MockOnly', content }
         store.documents.push(record); const { content: _content, ...metadata } = record; audit(user, 'Thêm tài liệu mẫu'); return json(metadata, 201)
       }
+      if (parts.length === 6 && method === 'DELETE') { editable(vault); const index = store.documents.findIndex(f => f.id === parts[5] && f.assetId === asset.id); if (index < 0) fail(404, 'Không tìm thấy tài liệu.'); store.documents.splice(index, 1); return new HttpResponse(null, { status: 204 }) }
       if (parts[6] === 'content' && method === 'GET') { const file = files.find(f => f.id === parts[5]) || fail(404, 'Không tìm thấy tài liệu.'); return new HttpResponse(file.content, { headers: { 'Content-Type': file.contentType, 'Content-Disposition': "attachment; filename*=UTF-8''" + encodeURIComponent(file.name) } }) }
     }
     fail(404, 'Không tìm thấy endpoint.')

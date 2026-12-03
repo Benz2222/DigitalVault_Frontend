@@ -1,3 +1,4 @@
+import { DEMO_PASSWORD } from '../../mocks/db'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, afterEach, it, expect, vi } from 'vitest'
@@ -20,7 +21,7 @@ const vaultId = '10000000-0000-4000-8000-000000000006', assetId = '20000000-0000
 const originalCreate = URL.createObjectURL
 beforeEach(async () => {
   resetOwnerDb()
-  const { tokens } = await auth.login('multi@example.com', 'Owner@123456'); saveTokens(tokens)
+  const { tokens } = await auth.login('multi@example.com', DEMO_PASSWORD); saveTokens(tokens)
   const asset = ownerDb().assets.find(a => a.id === assetId)
   ownerDb().assets.push({ ...asset, id: 'second-asset', name: 'Second asset', version: crypto.randomUUID() })
 })

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import deployed from '../../docs/fe01/evidence/deployed-openapi-2026-12-03.json'
+import deployed from '../test/fixtures/ownerApiOperations.json'
 import { createDeployedOwnerApi, ownerApiBase, assertRemoteOwnerSession } from './ownerRemoteApi'
 
 const page = items => ({ items, page: 1, pageSize: 20, totalCount: items.length })
@@ -51,17 +51,18 @@ describe('Deployed Owner contract adapter — local fixtures, no live mutations'
     expect(request.mock.calls[1][3].signal).toBe('signal')
   })
   it('maps executor, audit and case DTOs and derives only supplied case timestamps', async () => {
-    const executor = setup({ current: { id: 1, executorId: 3, executorName: 'Synthetic executor', status: 'Pending' }, history: [] })
+    const executor = setup({ current: { assignmentId: 1, executorId: 3, executorName: 'Synthetic executor', status: 'PendingAcceptance' }, history: [] })
     expect((await executor.api.executor('2')).current).toMatchObject({ userId: '3', fullName: 'Synthetic executor' })
     const audit = setup(page([{ id: 1, timestamp: '2026-12-03T00:00:00Z', action: 'View', entityType: 'Asset', entityId: 4, result: 'Success', actorName: 'Synthetic' }]))
     expect((await audit.api.accessLog('2', { from: '2026-12-01T00:00:00Z', page: 1 } )).items[0]).toMatchObject({ occurredAt: '2026-12-03T00:00:00Z', outcome: 'Success', actorName: 'Synthetic' })
     const cases = setup(page([{ id: 7, vaultId: 2, status: 'Pending_Legal', initiatedAt: '2026-12-03T00:00:00Z', submittedAt: null, completedAt: null }]))
-    expect((await cases.api.timeline('7')).events).toHaveLength(1)
-    await expect(cases.api.timeline('99')).rejects.toMatchObject({ status: 404 })
+    expect((await cases.api.cases()).items[0].createdAt).toBe('2026-12-03T00:00:00Z')
+    const timeline = setup([{ historyId: 1, action: 'OpenPendingExecutor', occurredAt: '2026-01-01' }])
+    expect((await timeline.api.timeline('7')).events).toHaveLength(1)
   })
   it('never calls undocumented readiness/activation/executor writes or unconfirmed step-up secret', async () => {
     const { api, request } = setup({})
-    for (const method of ['readiness', 'activateVault', 'candidates', 'nominate', 'revokeExecutor', 'secret']) await expect(api[method]('2', '4')).rejects.toMatchObject({ code: 'OWNER_CAPABILITY_UNAVAILABLE' })
+    for (const method of ['readiness', 'activateVault', 'secret']) await expect(api[method]('2', '4')).rejects.toMatchObject({ code: 'OWNER_CAPABILITY_UNAVAILABLE' })
     expect(request).not.toHaveBeenCalled()
   })
   it('filters metadata across real paged reads without sending unsupported search/category query keys', async () => {
