@@ -4,6 +4,10 @@ import { jsonError, userFromRequest } from '../helpers'
 
 const API = '*/api/v1/vaults'
 
+function codeError(status, code, message) {
+  return HttpResponse.json({ code, message }, { status })
+}
+
 function authorizeOwnerVault(request, vaultId) {
   const user = userFromRequest(request)
   if (!user) return { err: jsonError(401, 'Phiên đăng nhập đã hết hạn.') }
@@ -56,11 +60,17 @@ function resolveTargetBeneficiary(owner, email) {
     return { err: jsonError(400, 'Vui lòng nhập email người thụ hưởng.') }
   }
   if (cleanEmail === owner.email.toLowerCase()) {
-    return { err: jsonError(422, 'CANNOT_BE_OWN_BENEFICIARY: Bạn không thể tự chỉ định chính mình làm người thụ hưởng.') }
+    return { err: codeError(422, 'CANNOT_ALLOCATE_TO_SELF', 'Bạn không thể tự chỉ định chính mình làm người thụ hưởng.') }
   }
   const target = db().users.find((u) => u.email.toLowerCase() === cleanEmail && u.status === 'Active')
   if (!target) {
-    return { err: jsonError(422, 'BENEFICIARY_NOT_FOUND: Email này chưa có tài khoản hoạt động trên hệ thống.') }
+    return {
+      err: codeError(
+        422,
+        'BENEFICIARY_NOT_ELIGIBLE',
+        'Email này chưa có tài khoản hoạt động hoặc không đủ điều kiện làm người thụ hưởng.',
+      ),
+    }
   }
   return { target }
 }
@@ -185,9 +195,14 @@ export const ownerBeneficiaryHandlers = [
       return jsonError(400, 'Tỷ lệ phân bổ phải lớn hơn 0% và tối đa 100%.')
     }
 
-    const currentSum = activeAllocationsForAsset(asset.assetId).reduce((s, a) => s + a.percentage, 0)
+    const activeForAsset = activeAllocationsForAsset(asset.assetId)
+    if (activeForAsset.some((a) => a.beneficiaryId === target.id)) {
+      return codeError(409, 'DUPLICATE_BENEFICIARY', 'Người thụ hưởng này đã được phân bổ cho tài sản này rồi.')
+    }
+
+    const currentSum = activeForAsset.reduce((s, a) => s + a.percentage, 0)
     if (currentSum + percentage > 100) {
-      return jsonError(409, 'ALLOCATION_EXCEEDS_LIMIT: Tổng tỷ lệ phân bổ cho tài sản này không được vượt quá 100%.')
+      return codeError(409, 'ALLOCATION_EXCEEDS_100', 'Tổng tỷ lệ phân bổ cho tài sản này không được vượt quá 100%.')
     }
 
     const now = new Date().toISOString()
@@ -229,16 +244,25 @@ export const ownerBeneficiaryHandlers = [
       return jsonError(422, 'Kho lưu trữ hiện chưa có tài sản hoạt động nào để phân bổ.')
     }
 
-    const eligibleAssets = vaultAssets.filter((asset) => {
+    const assetsWithRoom = vaultAssets.filter((asset) => {
       const used = activeAllocationsForAsset(asset.assetId).reduce((s, a) => s + a.percentage, 0)
       return used + percentage <= 100
     })
 
-    if (eligibleAssets.length === 0) {
-      return jsonError(
+    if (assetsWithRoom.length === 0) {
+      return codeError(
         409,
-        'ALLOCATION_EXCEEDS_LIMIT: Không có tài sản nào trong kho còn đủ phần trăm trống cho tỷ lệ đã nhập.',
+        'ALLOCATION_EXCEEDS_100',
+        'Không có tài sản nào trong kho còn đủ phần trăm trống cho tỷ lệ đã nhập.',
       )
+    }
+
+    const eligibleAssets = assetsWithRoom.filter(
+      (asset) => !activeAllocationsForAsset(asset.assetId).some((a) => a.beneficiaryId === target.id),
+    )
+
+    if (eligibleAssets.length === 0) {
+      return codeError(409, 'DUPLICATE_BENEFICIARY', 'Người thụ hưởng này đã được phân bổ cho các tài sản khả dụng.')
     }
 
     const now = new Date().toISOString()

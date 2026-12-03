@@ -64,15 +64,25 @@ describe('Quản lý người thụ hưởng & phân bổ tài sản (Owner)', (
     await user.click(within(dialog).getByRole('button', { name: 'Lưu phân bổ' }))
     expect(await within(dialog).findByText('Tài sản này chỉ còn 40% chưa phân bổ.')).toBeInTheDocument()
 
-    // 3. Tài khoản bị khóa / chưa tồn tại bị BE mô phỏng từ chối 422
+    // 3. Tài khoản bị khóa / chưa tồn tại bị từ chối với BENEFICIARY_NOT_ELIGIBLE
     await user.clear(emailInput)
     await user.type(emailInput, 'locked@example.com')
     await user.clear(pctInput)
     await user.type(pctInput, '40')
     await user.click(within(dialog).getByRole('button', { name: 'Lưu phân bổ' }))
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Email này chưa có tài khoản hoạt động trên hệ thống.')
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'Email này chưa có tài khoản hoạt động hoặc không đủ điều kiện làm người thụ hưởng.',
+    )
 
-    // 4. Phân bổ 40% hợp lệ cho minhanh@example.com → đạt 100% và tự gán thêm role Beneficiary
+    // 4. Phân bổ trùng người thụ hưởng đã có trên cùng tài sản → DUPLICATE_BENEFICIARY
+    await user.clear(emailInput)
+    await user.type(emailInput, 'beneficiary@example.com')
+    await user.click(within(dialog).getByRole('button', { name: 'Lưu phân bổ' }))
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'Người thụ hưởng này đã được phân bổ cho tài sản này rồi.',
+    )
+
+    // 5. Phân bổ 40% hợp lệ cho minhanh@example.com → đạt 100% và tự gán thêm role Beneficiary
     await user.clear(emailInput)
     await user.type(emailInput, 'minhanh@example.com')
     await user.click(within(dialog).getByRole('button', { name: 'Lưu phân bổ' }))

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   collectErrors, passwordChecks, toRegisterInput, validateConfirmPassword, validateEmail, validateFullName,
   validateIdentityNumber, validateNewPassword, validateOtp, validatePhone,
+  normalizeTwoFactorCode, validateTwoFactorCode,
 } from './validators'
 
 describe('validateEmail', () => {
@@ -12,10 +13,11 @@ describe('validateEmail', () => {
 })
 
 describe('validateNewPassword', () => {
-  it('validateNewPassword_Under20_Rejected', () => expect(validateNewPassword('Abcdefghij123456789')).toMatch(/20/))
+  it('validateNewPassword_Under12_Rejected', () => expect(validateNewPassword('Abcdefgh123')).toMatch(/12/))
+  it('validateNewPassword_Exactly12LettersAndDigits_Valid', () => expect(validateNewPassword('abcdefgh1234')).toBe(''))
   it('validateNewPassword_Over128_Rejected', () => expect(validateNewPassword(`a1${'x'.repeat(127)}`)).toMatch(/128/))
-  it('validateNewPassword_NoDigit_Rejected', () => expect(validateNewPassword('a'.repeat(20))).toMatch(/chữ số/))
-  it('validateNewPassword_NoLetter_Rejected', () => expect(validateNewPassword('1'.repeat(20))).toMatch(/chữ cái/))
+  it('validateNewPassword_NoDigit_Rejected', () => expect(validateNewPassword('a'.repeat(12))).toMatch(/chữ số/))
+  it('validateNewPassword_NoLetter_Rejected', () => expect(validateNewPassword('1'.repeat(12))).toMatch(/chữ cái/))
   it('validateNewPassword_LettersAndDigitsNoSpecial_Valid', () => expect(validateNewPassword('matkhaudaihon20kytu2026')).toBe(''))
 })
 
@@ -33,6 +35,16 @@ describe('toRegisterInput', () => {
   it('toRegisterInput_OnlyBeFields_Trimmed', () => {
     const input = toRegisterInput({ fullName: ' An ', email: ' a@b.vn ', password: 'p', confirmPassword: 'p', agree: true })
     expect(input).toEqual({ fullName: 'An', email: 'a@b.vn', password: 'p' })
+  })
+})
+
+describe('validateTwoFactorCode', () => {
+  it('validateTwoFactorCode_SixDigits_Valid', () => expect(validateTwoFactorCode('123456')).toBe(''))
+  it('validateTwoFactorCode_FiveDigits_Rejected', () => expect(validateTwoFactorCode('12345')).toMatch(/6 chữ số/))
+  it('validateTwoFactorCode_RecoveryCode_Valid', () => expect(validateTwoFactorCode('ABCDE-23456')).toBe(''))
+  it('validateTwoFactorCode_Garbage_Rejected', () => expect(validateTwoFactorCode('ABC')).toMatch(/mã khôi phục/))
+  it('normalizeTwoFactorCode_LowercaseAndSpaces_UppercasedAndStripped', () => {
+    expect(normalizeTwoFactorCode(' abcde-2345 6 ')).toBe('ABCDE-23456')
   })
 })
 

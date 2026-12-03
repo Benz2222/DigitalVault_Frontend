@@ -6,10 +6,10 @@ import { setNextGoogleToken } from '../test/googleStub'
 import { renderApp } from '../test/renderApp'
 import { saveTokens } from '../utils/tokenStorage'
 
-// Mật khẩu mới hợp lệ theo BE: 20–128 ký tự, có chữ và số.
+// Mật khẩu mới hợp lệ theo BE: 12–128 ký tự, có chữ và số.
 const NEW_PASSWORD = 'Mat-khau-moi-rat-dai-2026'
 
-/** Dán nhanh cả chuỗi (mật khẩu dài 20+ ký tự gõ từng phím sẽ chậm). */
+/** Dán nhanh cả chuỗi (mật khẩu dài gõ từng phím sẽ chậm). */
 async function fill(user, input, value) {
   await user.click(input)
   await user.paste(value)
@@ -117,6 +117,42 @@ describe('Đăng nhập', () => {
     await fillLogin(user, 'multi@example.com', PASSWORD)
     // Lỗi cũ: quay lại /owner/assets của phiên trước (do state.from còn sót).
     await waitFor(() => expect(location()).toBe('/executor/orders'))
+  })
+})
+
+describe('Theo BE mới (mật khẩu 12 ký tự, mã khôi phục)', () => {
+  it('login_TwoFactorWithRecoveryCode_EntersOwnerPortal', async () => {
+    const user = userEvent.setup()
+    renderApp('/')
+    await fillLogin(user, 'owner@example.com', PASSWORD)
+    const form = await screen.findByRole('form', { name: 'Xác thực hai lớp' })
+    expect(within(form).getByText(/mã khôi phục/)).toBeInTheDocument()
+    // Gõ chữ thường, ô tự viết hoa.
+    await user.type(within(form).getByLabelText('Mã xác thực'), 'abcde-23456')
+    expect(within(form).getByLabelText('Mã xác thực')).toHaveValue('ABCDE-23456')
+    await user.click(within(form).getByRole('button', { name: 'Xác nhận' }))
+    await waitFor(() => expect(location()).toBe('/owner/assets'))
+  })
+
+  it('register_TwelveCharPassword_AcceptedByFe', async () => {
+    const user = userEvent.setup()
+    renderApp('/register')
+    const page = await screen.findByRole('main')
+    await fill(user, within(page).getByLabelText(/^Họ và tên/), 'Mật Khẩu Ngắn')
+    await fill(user, within(page).getByLabelText(/^Email/), 'ngan12@example.com')
+    await fill(user, within(page).getByLabelText(/^Mật khẩu/), 'abcdefgh1234')
+    await fill(user, within(page).getByLabelText(/^Nhập lại mật khẩu/), 'abcdefgh1234')
+    await user.click(within(page).getByRole('checkbox'))
+    await user.click(within(page).getByRole('button', { name: 'Tiếp tục' }))
+    expect(await within(page).findByLabelText('Mã xác nhận')).toBeInTheDocument()
+  })
+
+  it('google_ServiceUnavailable_ShowsTryLater', async () => {
+    const user = userEvent.setup()
+    setNextGoogleToken('google-unavailable')
+    renderApp('/login')
+    await user.click(await screen.findByRole('button', { name: 'Tiếp tục bằng Google' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Dịch vụ Google đang tạm lỗi')
   })
 })
 
@@ -237,7 +273,7 @@ describe('Đăng ký', () => {
     await user.type(within(page).getByLabelText(/^Mật khẩu/), 'ngan')
     await user.click(within(page).getByRole('button', { name: 'Tiếp tục' }))
     expect(within(page).getByText('Vui lòng nhập họ tên.')).toBeInTheDocument()
-    expect(within(page).getByText(/tối thiểu 20 ký tự/)).toBeInTheDocument()
+    expect(within(page).getByText(/tối thiểu 12 ký tự/)).toBeInTheDocument()
     expect(within(page).getByText('Bạn cần đồng ý với điều khoản sử dụng.')).toBeInTheDocument()
   })
 
