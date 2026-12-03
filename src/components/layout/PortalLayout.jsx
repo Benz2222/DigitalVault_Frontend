@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { LogOut, Menu, X } from 'lucide-react'
 import { getUnreadCount, NOTIFICATION_UPDATED_EVENT } from '../../callapi/notificationApi'
@@ -14,32 +14,13 @@ function initials(name) {
 }
 
 /** Khung chung cho mọi cổng: thanh bên trái + nội dung. Trên điện thoại thanh bên trượt ra từ nút menu. */
-export default function PortalLayout({ role, ownerTheme = false }) {
+export default function PortalLayout({ role }) {
   const { user, logout } = useAuth()
   const location = useLocation()
   const [openPath, setOpenPath] = useState(null)
-  const sidebarRef = useRef(null), menuRef = useRef(null)
   const [unreadCount, setUnreadCount] = useState(0)
   // Menu tự đóng khi đổi trang: chỉ "mở" nếu vẫn đang ở trang lúc bấm mở.
   const open = openPath === location.pathname
-  useEffect(() => {
-    if (!ownerTheme) return undefined
-    const sidebar = sidebarRef.current, media = window.matchMedia?.('(max-width: 991.98px)')
-    const sync = () => { sidebar.inert = Boolean(media?.matches && !open) }
-    sync(); media?.addEventListener('change', sync)
-    if (open && media?.matches) sidebar.querySelector('button')?.focus()
-    function keyboard(event) {
-      if (!open) return
-      if (event.key === 'Escape') { setOpenPath(null); menuRef.current?.focus() }
-      if (event.key === 'Tab') {
-        const items = [...sidebar.querySelectorAll('a,button,select')].filter(el => el.tabIndex >= 0 && el.getClientRects().length)
-        if (event.shiftKey && document.activeElement === items[0]) { event.preventDefault(); items.at(-1)?.focus() }
-        if (!event.shiftKey && document.activeElement === items.at(-1)) { event.preventDefault(); items[0]?.focus() }
-      }
-    }
-    window.addEventListener('keydown', keyboard)
-    return () => { sidebar.inert = false; media?.removeEventListener('change', sync); window.removeEventListener('keydown', keyboard) }
-  }, [open, ownerTheme])
   const portal = PORTALS[role]
   const prefix = ROLE_INFO[role].prefix
 
@@ -64,8 +45,8 @@ export default function PortalLayout({ role, ownerTheme = false }) {
   const onLogout = logout
 
   return (
-    <div className={`av-shell${ownerTheme ? ' av-owner' : ''}`}>
-      <aside ref={sidebarRef} className={`av-sidebar ${open ? 'is-open' : ''}`} aria-label="Thanh điều hướng">
+    <div className="av-shell">
+      <aside className={`av-sidebar ${open ? 'is-open' : ''}`} aria-label="Thanh điều hướng">
         <div className="av-sidebar-logo">
           <Logo subtitle={portal.subtitle} />
           <button type="button" className="av-icon-btn av-sidebar-close" onClick={() => setOpenPath(null)} aria-label="Đóng menu">
@@ -115,7 +96,7 @@ export default function PortalLayout({ role, ownerTheme = false }) {
       <div className={`av-backdrop ${open ? 'is-open' : ''}`} onClick={() => setOpenPath(null)} aria-hidden="true" />
       <div className="av-main">
         <header className="av-topbar">
-          <button ref={menuRef} type="button" className="av-icon-btn" onClick={() => setOpenPath(location.pathname)} aria-label="Mở menu" aria-expanded={ownerTheme ? open : undefined}>
+          <button type="button" className="av-icon-btn" onClick={() => setOpenPath(location.pathname)} aria-label="Mở menu">
             <Menu size={22} />
           </button>
           <Logo subtitle={roleLabel(role)} />

@@ -125,10 +125,8 @@ export function AuthProvider({ children }) {
   const value = useMemo(
     () => ({
       user, status, endReason, isAuthenticated: status === 'authenticated', login, loginWithGoogle, verifyTwoFactor, logout,
-      replaceSession: completeLogin,
-      updateProfile: profile => setUser(current => current ? { ...current, fullName: profile.fullName } : current),
     }),
-    [user, status, endReason, login, loginWithGoogle, verifyTwoFactor, logout, completeLogin],
+    [user, status, endReason, login, loginWithGoogle, verifyTwoFactor, logout],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
