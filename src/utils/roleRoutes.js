@@ -15,11 +15,18 @@ export const ROLE_INFO = Object.freeze({
   Beneficiary: { label: 'Người thụ hưởng', prefix: '/beneficiary', home: '/beneficiary/assets', priority: 5 },
 })
 
-/** Chỉ giữ vai trò FE biết, sắp theo ưu tiên. */
+// BE có thể trả tên vai trò khác hoa/thường (vd "OWNER", "owner") → đưa về tên FE dùng.
+const ROLE_BY_LOWER = Object.fromEntries(Object.keys(ROLE_INFO).map((r) => [r.toLowerCase(), r]))
+
+export function normalizeRole(role) {
+  return typeof role === 'string' ? ROLE_BY_LOWER[role.trim().toLowerCase()] ?? null : null
+}
+
+/** Chỉ giữ vai trò FE biết (không phân biệt hoa/thường), sắp theo ưu tiên. */
 export function sortRoles(roles) {
   if (!Array.isArray(roles)) return []
-  return [...new Set(roles)]
-    .filter((r) => ROLE_INFO[r])
+  return [...new Set(roles.map(normalizeRole))]
+    .filter((r) => r && ROLE_INFO[r])
     .sort((a, b) => ROLE_INFO[a].priority - ROLE_INFO[b].priority)
 }
 

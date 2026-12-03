@@ -5,6 +5,9 @@ describe('sortRoles', () => {
   it('sortRoles_MixedOrderAndUnknown_SortedByPriorityAndFiltered', () => {
     expect(sortRoles(['Owner', 'Unknown', 'Admin', 'Owner', 'Executor'])).toEqual(['Admin', 'Executor', 'Owner'])
   })
+  it('sortRoles_DifferentCaseFromBe_Normalized', () => {
+    expect(sortRoles(['OWNER', 'executor', ' Admin '])).toEqual(['Admin', 'Executor', 'Owner'])
+  })
   it('sortRoles_NotArray_ReturnsEmpty', () => {
     expect(sortRoles(null)).toEqual([])
   })

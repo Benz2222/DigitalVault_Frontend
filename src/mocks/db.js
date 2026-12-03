@@ -1,32 +1,31 @@
-// "Database" giả cho MSW. Lưu trong localStorage để dữ liệu (vd tài khoản vừa đăng ký) còn sau F5.
-// Chỉ dùng khi VITE_USE_MOCK=true. Không dùng cho BE thật.
+// "Database" giả cho MSW, theo hợp đồng BE /api/v1. Dùng cho test (msw/node) và khi bật VITE_USE_MOCK=true.
+// Lưu trong localStorage để dữ liệu (vd tài khoản vừa đăng ký) còn sau F5. Không dùng cho BE thật.
 const STORAGE_KEY = 'aeterna.mock.db'
-const VERSION = 1
+const VERSION = 2
 
-export const DEMO_PASSWORD = 'Owner@123456'
+// Đúng quy tắc mật khẩu BE: 20–128 ký tự, có chữ và số.
+export const DEMO_PASSWORD = 'Demo-password-2026-vault'
 export const DEMO_OTP = '123456'
 
 function seed() {
-  const base = { password: DEMO_PASSWORD, status: 'Active', phone: null, identityNumber: null, twoFactorEnabled: false }
+  const base = { password: DEMO_PASSWORD, status: 'Active', emailVerified: true, twoFactorMethod: null }
   return {
     version: VERSION,
     nextUserId: 7,
     users: [
-      { ...base, userId: 1, fullName: 'Nguyễn Văn Chủ', email: 'owner@example.com', roles: ['Owner'], twoFactorEnabled: true },
-      { ...base, userId: 2, fullName: 'Trần Thi Hành', email: 'executor@example.com', roles: ['Executor'] },
-      { ...base, userId: 3, fullName: 'Lê Thẩm Định', email: 'verifier@example.com', roles: ['LegalVerifier'] },
-      { ...base, userId: 4, fullName: 'Phạm Thụ Hưởng', email: 'beneficiary@example.com', roles: ['Beneficiary'] },
-      { ...base, userId: 5, fullName: 'Quản Trị Viên', email: 'admin@example.com', roles: ['Admin'] },
-      { ...base, userId: 6, fullName: 'Đa Vai Trò', email: 'multi@example.com', roles: ['Owner', 'Executor'] },
-      { ...base, userId: 99, fullName: 'Tài Khoản Khóa', email: 'locked@example.com', roles: ['Owner'], status: 'Locked' },
+      { ...base, id: 1, fullName: 'Nguyễn Văn Chủ', email: 'owner@example.com', roles: ['Owner'], twoFactorMethod: 'Email' },
+      { ...base, id: 2, fullName: 'Trần Thi Hành', email: 'executor@example.com', roles: ['Executor'] },
+      { ...base, id: 3, fullName: 'Lê Thẩm Định', email: 'verifier@example.com', roles: ['LegalVerifier'] },
+      { ...base, id: 4, fullName: 'Phạm Thụ Hưởng', email: 'beneficiary@example.com', roles: ['Beneficiary'] },
+      { ...base, id: 5, fullName: 'Quản Trị Viên', email: 'admin@example.com', roles: ['Admin'] },
+      { ...base, id: 6, fullName: 'Đa Vai Trò', email: 'multi@example.com', roles: ['Owner', 'Executor'] },
+      { ...base, id: 99, fullName: 'Tài Khoản Khóa', email: 'locked@example.com', roles: ['Owner'], status: 'Locked' },
     ],
     // token → userId
     accessTokens: {},
     refreshTokens: {},
-    // challengeId → { type, userId | pending registration, expiresAt }
+    // challengeId → { userId, expiresAt } (2FA đăng nhập)
     challenges: {},
-    // email → resetToken
-    resetTokens: {},
   }
 }
 

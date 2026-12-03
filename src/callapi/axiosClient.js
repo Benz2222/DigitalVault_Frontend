@@ -1,29 +1,37 @@
 import axios from 'axios'
 import { clearSession, getAccessToken, getRefreshToken, saveTokens } from '../utils/tokenStorage'
 
-export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api'
+// BE thật: https://digitalvault-api-latest-1.onrender.com (swagger /api/v1). FE luôn gọi đường dẫn tương đối,
+// dev đi qua proxy của Vite, Vercel đi qua rewrite trong vercel.json → không vướng CORS.
+export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api/v1'
 export const SESSION_EXPIRED_EVENT = 'aeterna:session-expired'
 
-/** Lỗi API đã chuẩn hóa. status = 0 khi mất kết nối / timeout. */
+/**
+ * Lỗi API đã chuẩn hóa.
+ * status = 0 khi mất kết nối / timeout; code = mã lỗi BE (vd INVALID_CREDENTIALS);
+ * fieldErrors = { field: [câu lỗi] } khi BE trả VALIDATION_FAILED.
+ */
 export class ApiError extends Error {
   constructor(status, message, data) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.data = data
+    this.code = typeof data?.code === 'string' ? data.code : ''
+    this.fieldErrors = data?.errors && typeof data.errors === 'object' ? data.errors : {}
   }
 }
 
-/** Lấy câu thông báo từ các kiểu body lỗi BE có thể trả (message / ProblemDetails / ModelState). */
+/** Lấy câu thông báo từ body lỗi BE (ProblemDetails: detail / errors / title). */
 export function extractErrorMessage(data) {
   if (!data) return ''
   if (typeof data === 'string') return data
   if (typeof data.message === 'string' && data.message) return data.message
-  if (typeof data.detail === 'string' && data.detail) return data.detail
   if (data.errors && typeof data.errors === 'object') {
     const first = Object.values(data.errors).flat().find((m) => typeof m === 'string')
     if (first) return first
   }
+  if (typeof data.detail === 'string' && data.detail) return data.detail
   if (typeof data.title === 'string') return data.title
   return ''
 }
@@ -37,33 +45,27 @@ export function toApiError(error) {
   return new ApiError(0, '', null)
 }
 
-const MUTATING = new Set(['post', 'put', 'patch', 'delete'])
 // Các endpoint auth không cần (và không được) tự refresh khi 401.
-const NO_REFRESH = /\/auth\/(login|register|refresh-token|2fa|forgot-password|reset-password)/
+const NO_REFRESH = /\/auth\/(login|register|verify-email|resend-verification|refresh|logout|2fa|google|password)/
 
 const axiosClient = axios.create({ baseURL: API_BASE_URL, timeout: 30000 })
 
 axiosClient.interceptors.request.use((config) => {
   const token = getAccessToken()
-  if (token) config.headers.Authorization = `Bearer ${token}`
-  if (MUTATING.has((config.method || 'get').toLowerCase())) {
-    config.headers['X-Vault-Request'] = '1' // header chống CSRF
-  }
+  if (token && !config.headers.Authorization) config.headers.Authorization = `Bearer ${token}`
   return config
 })
 
 // Refresh token chỉ chạy MỘT lần dù nhiều request cùng nhận 401.
 let refreshPromise = null
 
+/** POST /auth/refresh { refreshToken } → TokenResponse */
 export function refreshAccessToken() {
   const refreshToken = getRefreshToken()
   if (!refreshToken) return Promise.reject(new ApiError(401, ''))
   if (!refreshPromise) {
     refreshPromise = axios
-      .post(`${API_BASE_URL}/auth/refresh-token`, { refreshToken }, {
-        timeout: 30000,
-        headers: { 'X-Vault-Request': '1' },
-      })
+      .post(`${API_BASE_URL}/auth/refresh`, { refreshToken }, { timeout: 30000 })
       .then((res) => saveTokens(res.data))
       .finally(() => {
         refreshPromise = null

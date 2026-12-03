@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Lock, Mail } from 'lucide-react'
 import * as authApi from '../../callapi/authApi'
-import { translateApiError } from '../../utils/apiErrors'
+import { translateApiError, translateFieldErrors } from '../../utils/apiErrors'
 import {
   collectErrors, validateConfirmPassword, validateEmail, validateNewPassword, validateOtp,
 } from '../../utils/validators'
@@ -12,17 +12,15 @@ import PasswordRules from './PasswordRules'
 
 const STEPS = {
   1: { label: 'Nhập email', sub: 'Nhập email bạn dùng để đăng nhập, chúng tôi sẽ gửi mã xác nhận.' },
-  2: { label: 'Nhập mã', sub: 'Nhập mã gồm 6 chữ số vừa gửi tới email của bạn.' },
-  3: { label: 'Mật khẩu mới', sub: 'Đặt mật khẩu mới cho tài khoản.' },
+  2: { label: 'Đặt mật khẩu mới', sub: 'Nhập mã vừa gửi tới email và mật khẩu mới.' },
 }
+const EMPTY_FORM = { code: '', newPassword: '', confirmPassword: '' }
 
-/** 3 bước: forgot-password → forgot-password/verify-otp (nhận resetToken) → reset-password. */
+/** 2 bước theo BE /api/v1: POST /auth/password/forgot { email } → POST /auth/password/reset { email, code, newPassword }. */
 export default function ForgotPasswordModal({ show, onHide, onDone }) {
   const [step, setStep] = useState(1)
   const [email, setEmail] = useState('')
-  const [code, setCode] = useState('')
-  const [resetToken, setResetToken] = useState('')
-  const [pw, setPw] = useState({ newPassword: '', confirmPassword: '' })
+  const [form, setForm] = useState(EMPTY_FORM)
   const [errors, setErrors] = useState({})
   const [serverError, setServerError] = useState('')
   const [info, setInfo] = useState('')
@@ -31,72 +29,65 @@ export default function ForgotPasswordModal({ show, onHide, onDone }) {
   const close = () => {
     setStep(1)
     setEmail('')
-    setCode('')
-    setResetToken('')
-    setPw({ newPassword: '', confirmPassword: '' })
+    setForm(EMPTY_FORM)
     setErrors({})
     setServerError('')
     setInfo('')
     onHide?.()
   }
 
-  const run = async (fn, overrides) => {
+  const set = (field) => (e) => {
+    const value = field === 'code' ? e.target.value.replace(/\D/g, '') : e.target.value
+    setForm((f) => ({ ...f, [field]: value }))
+    setErrors((er) => ({ ...er, [field]: '' }))
+  }
+
+  const sendEmail = async (e) => {
+    e?.preventDefault()
+    const msg = validateEmail(email)
+    setErrors({ email: msg })
+    if (msg) return
     setBusy(true)
     setServerError('')
     try {
-      await fn()
+      await authApi.forgotPassword(email.trim())
+      setInfo('Nếu email tồn tại trong hệ thống, mã xác nhận đã được gửi.')
+      setStep(2)
     } catch (err) {
-      setServerError(translateApiError(err, overrides))
+      setServerError(translateApiError(err))
     } finally {
       setBusy(false)
     }
   }
 
-  const sendEmail = (e) => {
-    e?.preventDefault()
-    const msg = validateEmail(email)
-    setErrors({ email: msg })
-    if (msg) return
-    run(async () => {
-      const res = await authApi.forgotPassword(email.trim())
-      setInfo(res?.message || 'Nếu email tồn tại, mã xác nhận đã được gửi.')
-      setStep(2)
-    })
-  }
-
-  const verifyCode = (e) => {
-    e.preventDefault()
-    const msg = validateOtp(code)
-    setErrors({ code: msg })
-    if (msg) return
-    run(async () => {
-      const res = await authApi.verifyResetOtp(email.trim(), code.trim())
-      setResetToken(res.resetToken)
-      setInfo('')
-      setStep(3)
-    }, { 400: 'Mã không đúng hoặc đã hết hạn.' })
-  }
-
-  const savePassword = (e) => {
+  const savePassword = async (e) => {
     e.preventDefault()
     const found = collectErrors({
-      newPassword: () => validateNewPassword(pw.newPassword),
-      confirmPassword: () => validateConfirmPassword(pw.newPassword, pw.confirmPassword),
+      code: () => validateOtp(form.code),
+      newPassword: () => validateNewPassword(form.newPassword),
+      confirmPassword: () => validateConfirmPassword(form.newPassword, form.confirmPassword),
     })
     setErrors(found)
+    setServerError('')
     if (Object.keys(found).length) return
-    run(async () => {
-      await authApi.resetPassword({ email: email.trim(), resetToken, ...pw })
+    setBusy(true)
+    try {
+      await authApi.resetPassword({ email: email.trim(), code: form.code.trim(), newPassword: form.newPassword })
       close()
       onDone?.()
-    }, { 400: 'Phiên đổi mật khẩu đã hết hạn. Vui lòng làm lại từ đầu.' })
+    } catch (err) {
+      const fieldErrors = translateFieldErrors(err)
+      if (Object.keys(fieldErrors).length) setErrors(fieldErrors)
+      setServerError(translateApiError(err))
+      setBusy(false)
+    }
   }
 
   return (
     <AvModal show={show} onHide={close} size="sm" title="Lấy lại mật khẩu" subtitle={STEPS[step].sub}>
-      <div className="av-step-label">Bước {step}/3: {STEPS[step].label}</div>
+      <div className="av-step-label">Bước {step}/2: {STEPS[step].label}</div>
       <div className="av-steps" aria-hidden="true">
-        {[1, 2, 3].map((s) => <span key={s} className={s <= step ? 'is-done' : ''} />)}
+        {[1, 2].map((s) => <span key={s} className={s <= step ? 'is-done' : ''} />)}
       </div>
       <Alert>{serverError}</Alert>
       <Alert variant="success">{info}</Alert>
@@ -110,28 +101,20 @@ export default function ForgotPasswordModal({ show, onHide, onDone }) {
       )}
 
       {step === 2 && (
-        <form onSubmit={verifyCode} noValidate aria-label="Nhập mã xác nhận">
+        <form onSubmit={savePassword} noValidate aria-label="Đặt mật khẩu mới">
           <TextField label="Mã xác nhận" inputMode="numeric" autoComplete="one-time-code" maxLength={8}
-            placeholder="------" inputClassName="is-otp" value={code} error={errors.code} autoFocus
-            onChange={(e) => { setCode(e.target.value.replace(/\D/g, '')); setErrors({}) }} />
-          <button type="submit" className="av-btn is-block" disabled={busy}>{busy ? 'Đang kiểm tra…' : 'Tiếp tục'}</button>
+            placeholder="------" inputClassName="is-otp" value={form.code} error={errors.code} autoFocus
+            onChange={set('code')} />
+          <TextField label="Mật khẩu mới" type="password" icon={Lock} autoComplete="new-password"
+            value={form.newPassword} error={errors.newPassword} onChange={set('newPassword')} />
+          <PasswordRules value={form.newPassword} />
+          <TextField label="Nhập lại mật khẩu mới" type="password" icon={Lock} autoComplete="new-password"
+            value={form.confirmPassword} error={errors.confirmPassword} onChange={set('confirmPassword')} />
+          <button type="submit" className="av-btn is-block" disabled={busy}>{busy ? 'Đang lưu…' : 'Lưu mật khẩu mới'}</button>
           <p className="text-center av-muted mt-3 mb-0">
             Chưa nhận được mã?{' '}
             <button type="button" className="av-link-btn" onClick={() => sendEmail()} disabled={busy}>Gửi lại mã</button>
           </p>
-        </form>
-      )}
-
-      {step === 3 && (
-        <form onSubmit={savePassword} noValidate aria-label="Đặt mật khẩu mới">
-          <TextField label="Mật khẩu mới" type="password" icon={Lock} autoComplete="new-password"
-            value={pw.newPassword} error={errors.newPassword}
-            onChange={(e) => { setPw((p) => ({ ...p, newPassword: e.target.value })); setErrors({}) }} />
-          <PasswordRules value={pw.newPassword} />
-          <TextField label="Nhập lại mật khẩu mới" type="password" icon={Lock} autoComplete="new-password"
-            value={pw.confirmPassword} error={errors.confirmPassword}
-            onChange={(e) => { setPw((p) => ({ ...p, confirmPassword: e.target.value })); setErrors({}) }} />
-          <button type="submit" className="av-btn is-block" disabled={busy}>{busy ? 'Đang lưu…' : 'Lưu mật khẩu mới'}</button>
         </form>
       )}
     </AvModal>
