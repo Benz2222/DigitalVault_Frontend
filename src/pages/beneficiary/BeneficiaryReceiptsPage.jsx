@@ -82,10 +82,10 @@ export default function BeneficiaryReceiptsPage() {
       header: 'Mã biên nhận',
       render: (row) => (
         <div>
-          <div className="fw-bold" style={{ color: 'var(--av-ink)' }}>
+          <div className="fw-bold" style={{ color: 'var(--av-text)' }}>
             {row.receiptCode}
           </div>
-          <div style={{ fontSize: 12.5, color: 'var(--av-muted)' }}>
+          <div style={{ fontSize: 12.5, color: 'var(--av-text-faint)' }}>
             Hồ sơ {row.handoverCode}
           </div>
         </div>
@@ -96,7 +96,7 @@ export default function BeneficiaryReceiptsPage() {
       header: 'Tài sản số bàn giao',
       render: (row) => (
         <div>
-          <div className="fw-semibold" style={{ color: 'var(--av-ink)' }}>
+          <div className="fw-semibold" style={{ color: 'var(--av-text)' }}>
             {row.assetTitle}
           </div>
           <div style={{ fontSize: 13, color: 'var(--av-text-soft)' }}>
@@ -161,21 +161,21 @@ export default function BeneficiaryReceiptsPage() {
 
       {banner && <Alert variant="success">{banner}</Alert>}
 
-      <div className="av-stats">
-        <div className="av-stat">
-          <div className="av-stat-label">Tổng biên nhận</div>
-          <div className="av-stat-val">{stats.total}</div>
-          <div className="av-stat-hint">Biên nhận thuộc quyền của bạn</div>
+      <div className="av-stat-grid">
+        <div className="av-stat-card">
+          <span className="av-stat-label">Tổng biên nhận</span>
+          <strong className="av-stat-value">{stats.total}</strong>
+          <span className="av-stat-sub">Biên nhận thuộc quyền của bạn</span>
         </div>
-        <div className="av-stat">
-          <div className="av-stat-label">Chờ xác nhận</div>
-          <div className="av-stat-val">{stats.pending}</div>
-          <div className="av-stat-hint">Cần xác nhận sau khi kiểm tra</div>
+        <div className="av-stat-card">
+          <span className="av-stat-label">Chờ xác nhận</span>
+          <strong className="av-stat-value">{stats.pending}</strong>
+          <span className="av-stat-sub">Cần xác nhận sau khi kiểm tra</span>
         </div>
-        <div className="av-stat">
-          <div className="av-stat-label">Đã hoàn tất</div>
-          <div className="av-stat-val">{stats.confirmed}</div>
-          <div className="av-stat-hint">Đã lưu chứng từ kiểm toán</div>
+        <div className="av-stat-card">
+          <span className="av-stat-label">Đã hoàn tất</span>
+          <strong className="av-stat-value">{stats.confirmed}</strong>
+          <span className="av-stat-sub">Đã lưu chứng từ kiểm toán</span>
         </div>
       </div>
 
@@ -185,10 +185,10 @@ export default function BeneficiaryReceiptsPage() {
         </div>
         <div className="av-toolbar-controls">
           <div className="av-search-wrap">
-            <Search size={16} className="av-search-icon" aria-hidden="true" />
+            <Search size={16} aria-hidden="true" />
             <input
               type="search"
-              className="av-search-input"
+              className="av-input"
               placeholder="Tìm mã biên nhận, tài sản, hồ sơ..."
               aria-label="Tìm kiếm biên nhận"
               value={search}
@@ -196,7 +196,7 @@ export default function BeneficiaryReceiptsPage() {
             />
           </div>
           <select
-            className="av-toolbar-select"
+            className="av-input av-toolbar-select"
             aria-label="Lọc trạng thái biên nhận"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}

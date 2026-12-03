@@ -70,8 +70,8 @@ export default function ReceiptDetailModal({ show, onHide, receipt, onConfirmed 
       <div className="av-receipt-sheet mb-3">
         <div className="d-flex align-items-center justify-content-between gap-3 flex-wrap">
           <div className="d-flex align-items-center gap-2">
-            <FileCheck2 size={20} style={{ color: 'var(--av-ink)' }} aria-hidden="true" />
-            <span className="fw-bold" style={{ fontSize: 16, color: 'var(--av-ink)' }}>
+            <FileCheck2 size={20} style={{ color: 'var(--av-text)' }} aria-hidden="true" />
+            <span className="fw-bold" style={{ fontSize: 16, color: 'var(--av-text)' }}>
               Thông tin chứng từ bàn giao
             </span>
           </div>

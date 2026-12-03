@@ -32,7 +32,7 @@ export default function AssetSecretViewer({ secrets = [] }) {
   if (!secrets.length) {
     return (
       <div className="av-empty py-4">
-        <p className="mb-0" style={{ fontSize: 14, color: 'var(--av-muted)' }}>
+        <p className="mb-0" style={{ fontSize: 14, color: 'var(--av-text-faint)' }}>
           Tài sản này không có khóa hoặc cụm từ bí mật riêng; vui lòng xem hướng dẫn và tài liệu đính kèm.
         </p>
       </div>
@@ -48,8 +48,8 @@ export default function AssetSecretViewer({ secrets = [] }) {
           <div key={secret.id} className="av-secret-card">
             <div className="av-secret-head">
               <div className="d-flex align-items-center gap-2">
-                <KeyRound size={16} style={{ color: 'var(--av-ink)' }} aria-hidden="true" />
-                <span className="fw-semibold" style={{ fontSize: 15, color: 'var(--av-ink)' }}>
+                <KeyRound size={16} style={{ color: 'var(--av-text)' }} aria-hidden="true" />
+                <span className="fw-semibold" style={{ fontSize: 15, color: 'var(--av-text)' }}>
                   {secret.label}
                 </span>
               </div>

@@ -107,21 +107,21 @@ export default function BeneficiaryAssetsPage() {
         }}
       />
 
-      <div className="av-stats">
-        <div className="av-stat">
-          <div className="av-stat-label">Tổng phần tài sản mở khóa</div>
-          <div className="av-stat-val">{stats.total}</div>
-          <div className="av-stat-hint">Đã qua thẩm định và cấp quyền</div>
+      <div className="av-stat-grid">
+        <div className="av-stat-card">
+          <span className="av-stat-label">Tổng phần tài sản mở khóa</span>
+          <strong className="av-stat-value">{stats.total}</strong>
+          <span className="av-stat-sub">Đã qua thẩm định và cấp quyền</span>
         </div>
-        <div className="av-stat">
-          <div className="av-stat-label">Chờ xác nhận nhận</div>
-          <div className="av-stat-val">{stats.pendingReceipt}</div>
-          <div className="av-stat-hint">Cần kiểm tra tài liệu và xác nhận</div>
+        <div className="av-stat-card">
+          <span className="av-stat-label">Chờ xác nhận nhận</span>
+          <strong className="av-stat-value">{stats.pendingReceipt}</strong>
+          <span className="av-stat-sub">Cần kiểm tra tài liệu và xác nhận</span>
         </div>
-        <div className="av-stat">
-          <div className="av-stat-label">Đã nhận bàn giao</div>
-          <div className="av-stat-val">{stats.confirmed}</div>
-          <div className="av-stat-hint">Đã lưu biên nhận hoàn tất</div>
+        <div className="av-stat-card">
+          <span className="av-stat-label">Đã nhận bàn giao</span>
+          <strong className="av-stat-value">{stats.confirmed}</strong>
+          <span className="av-stat-sub">Đã lưu biên nhận hoàn tất</span>
         </div>
       </div>
 
@@ -131,10 +131,10 @@ export default function BeneficiaryAssetsPage() {
         </div>
         <div className="av-toolbar-controls">
           <div className="av-search-wrap">
-            <Search size={16} className="av-search-icon" aria-hidden="true" />
+            <Search size={16} aria-hidden="true" />
             <input
               type="search"
-              className="av-search-input"
+              className="av-input"
               placeholder="Tìm tên tài sản, mã hồ sơ, kho di sản..."
               aria-label="Tìm kiếm tài sản được hưởng"
               value={search}
@@ -142,7 +142,7 @@ export default function BeneficiaryAssetsPage() {
             />
           </div>
           <select
-            className="av-toolbar-select"
+            className="av-input av-toolbar-select"
             aria-label="Lọc theo trạng thái tiếp nhận"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
@@ -199,7 +199,7 @@ export default function BeneficiaryAssetsPage() {
             <article key={item.id} className="av-ben-card">
               <div className="av-ben-card-head">
                 <div>
-                  <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--av-muted)' }}>
+                  <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--av-text-faint)' }}>
                     {item.handoverCode} • {item.vaultName}
                   </div>
                   <h2 className="av-ben-card-title mt-1">{item.assetTitle}</h2>
@@ -242,7 +242,7 @@ export default function BeneficiaryAssetsPage() {
               </div>
 
               <div className="av-ben-card-foot">
-                <span style={{ fontSize: 13, color: 'var(--av-muted)' }}>
+                <span style={{ fontSize: 13, color: 'var(--av-text-faint)' }}>
                   Biên nhận: <strong>{item.receiptCode}</strong>
                 </span>
                 <button

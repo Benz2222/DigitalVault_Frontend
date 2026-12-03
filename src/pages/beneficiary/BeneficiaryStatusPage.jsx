@@ -88,11 +88,11 @@ export default function BeneficiaryStatusPage() {
             <section key={item.handoverCode} className="av-panel">
               <div className="d-flex align-items-start justify-content-between gap-3 flex-wrap mb-3">
                 <div>
-                  <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--av-muted)' }}>
+                  <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--av-text-faint)' }}>
                     MÃ HỒ SƠ: {item.handoverCode} • MỞ KHÓA LÚC {formatDateTime(item.unlockedAt)}
                   </div>
-                  <h2 className="av-section-title mt-1">{item.vaultName}</h2>
-                  <p className="av-section-sub mb-0">
+                  <h2 className="av-card-title mt-1">{item.vaultName}</h2>
+                  <p className="av-card-sub mb-0">
                     Chủ sở hữu: <strong>{item.ownerName}</strong> • Người thi hành: <strong>{item.executorName}</strong> • Thẩm định: <strong>{item.verifierName}</strong>
                   </p>
                 </div>
@@ -112,7 +112,7 @@ export default function BeneficiaryStatusPage() {
                   {item.grants.map((g) => (
                     <div key={g.id} className="av-file-row">
                       <div>
-                        <div className="fw-semibold" style={{ fontSize: 14.5, color: 'var(--av-ink)' }}>
+                        <div className="fw-semibold" style={{ fontSize: 14.5, color: 'var(--av-text)' }}>
                           {g.assetTitle} ({g.sharePercentage}%)
                         </div>
                         <div className="av-file-meta">

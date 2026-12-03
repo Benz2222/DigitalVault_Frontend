@@ -151,7 +151,7 @@ export default function BeneficiaryAssetDetailPage() {
           <span className="av-icon-tile mx-auto mb-3">
             <Lock size={24} aria-hidden="true" />
           </span>
-          <h2 style={{ fontSize: 22, fontWeight: 700, color: 'var(--av-ink)' }}>
+          <h2 style={{ fontSize: 22, fontWeight: 700, color: 'var(--av-text)' }}>
             Cần xác thực OTP trước khi xem tài sản
           </h2>
           <p className="mt-2 mb-4" style={{ fontSize: 15, color: 'var(--av-text-soft)', lineHeight: 1.65 }}>
@@ -250,26 +250,26 @@ export default function BeneficiaryAssetDetailPage() {
       <div className="av-detail-grid">
         <div className="av-detail-stack">
           <section className="av-panel">
-            <h2 className="av-section-title">Hướng dẫn tiếp nhận từ chủ sở hữu</h2>
-            <p className="av-section-sub">Thực hiện lần lượt các bước bên dưới để tiếp nhận an toàn tài sản số được bàn giao.</p>
+            <h2 className="av-card-title">Hướng dẫn tiếp nhận từ chủ sở hữu</h2>
+            <p className="av-card-sub">Thực hiện lần lượt các bước bên dưới để tiếp nhận an toàn tài sản số được bàn giao.</p>
             <div className="av-instruction-box">
               {grant.instructions || 'Chủ sở hữu chưa để lại hướng dẫn dạng văn bản cho phần tài sản này.'}
             </div>
           </section>
 
           <section className="av-panel">
-            <h2 className="av-section-title">Thông tin giải mã &amp; khóa khôi phục</h2>
-            <p className="av-section-sub">Dữ liệu được che mặc định để tránh lộ thông tin xung quanh. Chỉ hiển thị khi cần thao tác.</p>
+            <h2 className="av-card-title">Thông tin giải mã &amp; khóa khôi phục</h2>
+            <p className="av-card-sub">Dữ liệu được che mặc định để tránh lộ thông tin xung quanh. Chỉ hiển thị khi cần thao tác.</p>
             <AssetSecretViewer secrets={grant.secrets} />
           </section>
 
           <section className="av-panel">
-            <h2 className="av-section-title">Tài liệu bàn giao đính kèm</h2>
-            <p className="av-section-sub">Xem trước trực tiếp hoặc tải về lưu trữ cá nhân các chứng từ liên quan.</p>
+            <h2 className="av-card-title">Tài liệu bàn giao đính kèm</h2>
+            <p className="av-card-sub">Xem trước trực tiếp hoặc tải về lưu trữ cá nhân các chứng từ liên quan.</p>
             {docError && <Alert variant="error">{docError}</Alert>}
             {!grant.documents?.length ? (
               <div className="av-empty py-4">
-                <p className="mb-0" style={{ fontSize: 14, color: 'var(--av-muted)' }}>
+                <p className="mb-0" style={{ fontSize: 14, color: 'var(--av-text-faint)' }}>
                   Không có tệp tài liệu đính kèm trong phần phân bổ này.
                 </p>
               </div>
@@ -306,7 +306,7 @@ export default function BeneficiaryAssetDetailPage() {
 
         <aside className="av-detail-stack">
           <section className="av-panel">
-            <h2 className="av-section-title">Thông tin hồ sơ bàn giao</h2>
+            <h2 className="av-card-title">Thông tin hồ sơ bàn giao</h2>
             <div className="av-kv-list mt-3">
               <div>
                 <div className="av-kv-label">Kho di sản</div>
@@ -346,8 +346,8 @@ export default function BeneficiaryAssetDetailPage() {
           </section>
 
           <section className="av-panel">
-            <h2 className="av-section-title">Tiến trình bàn giao</h2>
-            <p className="av-section-sub mb-0">Lịch sử mở khóa từ lúc kích hoạt đến khi xác nhận biên nhận.</p>
+            <h2 className="av-card-title">Tiến trình bàn giao</h2>
+            <p className="av-card-sub mb-0">Lịch sử mở khóa từ lúc kích hoạt đến khi xác nhận biên nhận.</p>
             <InheritanceProgressTimeline handoverStatus={grant.handoverStatus} timeline={grant.timeline} />
           </section>
         </aside>

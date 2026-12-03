@@ -133,6 +133,7 @@ export const beneficiaryHandlers = [
     if (auth.error) return auth.error
     const challengeId = `su-${randomId(10)}`
     const expiresAt = Date.now() + CHALLENGE_TTL_MS
+    db().stepUpChallenges = db().stepUpChallenges || {}
     db().stepUpChallenges[auth.user.id] = { challengeId, expiresAt }
     persist()
     return HttpResponse.json({
@@ -158,6 +159,7 @@ export const beneficiaryHandlers = [
     delete db().stepUpChallenges[auth.user.id]
     const verifiedAt = Date.now()
     const expiresAt = verifiedAt + STEP_UP_TTL_MS
+    db().stepUpSessions = db().stepUpSessions || {}
     db().stepUpSessions[auth.user.id] = { verifiedAt, expiresAt }
     persist()
     return HttpResponse.json(stepUpPayload(auth.user, db().stepUpSessions[auth.user.id]))

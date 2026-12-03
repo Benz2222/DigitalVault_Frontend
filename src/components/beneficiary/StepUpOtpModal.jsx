@@ -111,7 +111,7 @@ export default function StepUpOtpModal({ show, onHide, channelHint = '', onVerif
               <KeyRound size={20} aria-hidden="true" />
             </span>
             <div>
-              <div className="fw-semibold mb-1" style={{ color: 'var(--av-ink)' }}>
+              <div className="fw-semibold mb-1" style={{ color: 'var(--av-text)' }}>
                 Yêu cầu xác thực bổ sung trước khi xem bí mật tài sản
               </div>
               <p className="mb-0" style={{ fontSize: 14, color: 'var(--av-text-soft)', lineHeight: 1.6 }}>
