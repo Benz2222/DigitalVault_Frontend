@@ -3,13 +3,14 @@ import { X } from 'lucide-react'
 
 /** Khung modal chung theo design system (head / body / foot). */
 export default function AvModal({ show, onHide, title, subtitle, size, footer, children, backdrop = 'static' }) {
+  const sizeClass = size === 'sm' ? 'is-sm' : size === 'lg' ? 'is-lg' : ''
   return (
     <Modal
       show={show}
       onHide={onHide}
       centered
       backdrop={backdrop}
-      className={`av-modal ${size === 'sm' ? 'is-sm' : ''}`}
+      className={`av-modal ${sizeClass}`.trim()}
       aria-labelledby="av-modal-title"
     >
       <div className="av-modal-head">

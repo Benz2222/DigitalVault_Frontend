@@ -1,11 +1,10 @@
 import { http, HttpResponse } from 'msw'
 import { DEMO_OTP, db, persist, randomId } from '../db'
+import { jsonError as error, userFromRequest } from '../helpers'
 
 // Mô phỏng các endpoint tag Auth theo đúng hình dạng DTO trong swagger.
 const API = '*/api/auth'
 const CHALLENGE_TTL_MS = 5 * 60 * 1000
-
-const error = (status, message) => HttpResponse.json({ message }, { status })
 
 function issueTokens(user) {
   const d = db()
@@ -39,13 +38,6 @@ function takeChallenge(challengeId, type) {
   if (!c || c.type !== type) return { err: error(400, 'Invalid challenge.') }
   if (c.expiresAt < Date.now()) return { err: error(400, 'Challenge expired.') }
   return { challenge: c }
-}
-
-function userFromRequest(request) {
-  const auth = request.headers.get('Authorization') || ''
-  const token = auth.replace(/^Bearer\s+/i, '')
-  const userId = db().accessTokens[token]
-  return db().users.find((u) => u.userId === userId) || null
 }
 
 const toMe = (u) => ({ userId: u.userId, fullName: u.fullName, email: u.email, roles: u.roles, status: u.status })
