@@ -1,8 +1,8 @@
 // "Database" giả cho MSW (test msw/node và khi bật VITE_USE_MOCK=true): người dùng theo hợp đồng BE /api/v1
 // + dữ liệu thông báo mô phỏng. Lưu trong localStorage để giữ trạng thái sau F5. Không dùng cho BE thật.
 const STORAGE_KEY = 'aeterna.mock.db'
-// 4: gộp dữ liệu người dùng /api/v1 (trường id), thông báo và kho/phân bổ người thụ hưởng; cũ hơn → seed lại.
-const VERSION = 4
+// 5: đồng bộ VaultDto (id) & AllocationDto (version) theo swagger /api/v1; cũ hơn → seed lại.
+const VERSION = 5
 
 // Đúng quy tắc mật khẩu BE: 12–128 ký tự, có chữ và số.
 export const DEMO_PASSWORD = 'Demo-password-2026-vault'
@@ -244,25 +244,29 @@ function buildVaultPair(ownerId, suffix) {
   return {
     vaults: [
       {
-        vaultId: v1,
+        id: v1,
         ownerId,
         name: 'Kho di sản gia đình',
         status: 'Active',
         description: 'Tài khoản tài chính, ví lưu trữ lạnh và hồ sơ giấy tờ pháp lý gia đình.',
         createdAt: hoursAgo(720),
+        updatedAt: hoursAgo(12),
+        version: 'v1',
       },
       {
-        vaultId: v2,
+        id: v2,
         ownerId,
         name: 'Kho tài sản công việc',
         status: 'Draft',
         description: 'Tên miền, hạ tầng máy chủ và kho mã nguồn doanh nghiệp.',
         createdAt: hoursAgo(240),
+        updatedAt: hoursAgo(36),
+        version: 'v1',
       },
     ],
     assets: [
       {
-        assetId: `asset-${suffix}-101`,
+        id: `asset-${suffix}-101`,
         vaultId: v1,
         name: 'Tài khoản tiết kiệm Vietcombank Priority',
         category: 'Tài khoản tài chính',
@@ -270,7 +274,7 @@ function buildVaultPair(ownerId, suffix) {
         updatedAt: hoursAgo(12),
       },
       {
-        assetId: `asset-${suffix}-102`,
+        id: `asset-${suffix}-102`,
         vaultId: v1,
         name: 'Ví lưu trữ lạnh Ledger Nano X',
         category: 'Ví tiền mã hóa',
@@ -278,7 +282,7 @@ function buildVaultPair(ownerId, suffix) {
         updatedAt: hoursAgo(24),
       },
       {
-        assetId: `asset-${suffix}-103`,
+        id: `asset-${suffix}-103`,
         vaultId: v1,
         name: 'Kho tài liệu pháp lý & Hồ sơ bất động sản',
         category: 'Tài liệu quan trọng',
@@ -286,7 +290,7 @@ function buildVaultPair(ownerId, suffix) {
         updatedAt: hoursAgo(48),
       },
       {
-        assetId: `asset-${suffix}-201`,
+        id: `asset-${suffix}-201`,
         vaultId: v2,
         name: 'Tài khoản Google Workspace & Tên miền',
         category: 'Tài sản số doanh nghiệp',
@@ -294,7 +298,7 @@ function buildVaultPair(ownerId, suffix) {
         updatedAt: hoursAgo(36),
       },
       {
-        assetId: `asset-${suffix}-202`,
+        id: `asset-${suffix}-202`,
         vaultId: v2,
         name: 'Tài khoản GitHub Organization & Chứng chỉ',
         category: 'Tài sản số doanh nghiệp',
@@ -309,8 +313,8 @@ function buildVaultPair(ownerId, suffix) {
         assetId: `asset-${suffix}-101`,
         beneficiaryId: 4,
         percentage: 60,
-        note: 'Phần thừa kế ưu tiên theo di nguyện.',
         status: 'Active',
+        version: 'v1',
         createdAt: hoursAgo(360),
         revokedAt: null,
       },
@@ -320,8 +324,8 @@ function buildVaultPair(ownerId, suffix) {
         assetId: `asset-${suffix}-102`,
         beneficiaryId: 4,
         percentage: 60,
-        note: 'Phân bổ chính.',
         status: 'Active',
+        version: 'v1',
         createdAt: hoursAgo(350),
         revokedAt: null,
       },
@@ -331,8 +335,8 @@ function buildVaultPair(ownerId, suffix) {
         assetId: `asset-${suffix}-102`,
         beneficiaryId: 2,
         percentage: 40,
-        note: 'Quản lý hỗ trợ thanh khoản.',
         status: 'Active',
+        version: 'v1',
         createdAt: hoursAgo(340),
         revokedAt: null,
       },
@@ -342,8 +346,8 @@ function buildVaultPair(ownerId, suffix) {
         assetId: `asset-${suffix}-201`,
         beneficiaryId: 3,
         percentage: 50,
-        note: 'Bàn giao quyền duy trì tên miền.',
         status: 'Active',
+        version: 'v1',
         createdAt: hoursAgo(120),
         revokedAt: null,
       },

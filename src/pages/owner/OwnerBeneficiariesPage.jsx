@@ -1,13 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Plus, RotateCcw, Search, Trash2, UserCheck, UserMinus, Users, X } from 'lucide-react'
+import { Pencil, Plus, RotateCcw, Search, UserCheck, UserMinus, Users, X } from 'lucide-react'
 import {
   allocateAsset,
   allocateVault,
   getOwnerVaults,
-  getVaultAssets,
-  getVaultBeneficiaries,
-  removeVaultBeneficiary,
+  getVaultAllocations,
   revokeAllocation,
+  updateAllocation,
 } from '../../callapi/ownerBeneficiaryApi'
 import Alert from '../../components/common/Alert'
 import AvModal from '../../components/common/AvModal'
@@ -39,7 +38,6 @@ export default function OwnerBeneficiariesPage() {
   const [vaultReloadTick, setVaultReloadTick] = useState(0)
 
   const [assets, setAssets] = useState([])
-  const [beneficiaries, setBeneficiaries] = useState([])
   const [revokedHistory, setRevokedHistory] = useState([])
   const [detailLoading, setDetailLoading] = useState(false)
   const [detailError, setDetailError] = useState('')
@@ -51,16 +49,22 @@ export default function OwnerBeneficiariesPage() {
   const [search, setSearch] = useState('')
   const [successNotice, setSuccessNotice] = useState('')
 
-  // Modal phân bổ
+  // Modal thêm phân bổ mới
   const [showAllocModal, setShowAllocModal] = useState(false)
   const [allocScope, setAllocScope] = useState('asset')
   const [allocAssetId, setAllocAssetId] = useState('')
   const [allocEmail, setAllocEmail] = useState('')
   const [allocPercentage, setAllocPercentage] = useState('')
-  const [allocNote, setAllocNote] = useState('')
   const [allocFieldErrors, setAllocFieldErrors] = useState({})
   const [allocServerError, setAllocServerError] = useState('')
   const [allocSubmitting, setAllocSubmitting] = useState(false)
+
+  // Modal chỉnh sửa tỷ lệ % phân bổ (PUT /vaults/{vaultId}/allocations/{allocationId})
+  const [editingAlloc, setEditingAlloc] = useState(null)
+  const [editPercentage, setEditPercentage] = useState('')
+  const [editFieldError, setEditFieldError] = useState('')
+  const [editServerError, setEditServerError] = useState('')
+  const [editSubmitting, setEditSubmitting] = useState(false)
 
   // Modal xác nhận gỡ người thụ hưởng / thu hồi phân bổ
   const [confirmRemoveBen, setConfirmRemoveBen] = useState(null)
@@ -70,12 +74,12 @@ export default function OwnerBeneficiariesPage() {
 
   useEffect(() => {
     let cancelled = false
-    getOwnerVaults()
+    getOwnerVaults({ page: 1, pageSize: 50 })
       .then((res) => {
         if (cancelled) return
         const list = res?.items || []
         setVaults(list)
-        setSelectedVaultId((prev) => (prev && list.some((v) => v.vaultId === prev) ? prev : list[0]?.vaultId || ''))
+        setSelectedVaultId((prev) => (prev && list.some((v) => String(v.id) === String(prev)) ? prev : String(list[0]?.id ?? '')))
         setVaultsError('')
       })
       .catch((err) => {
@@ -93,12 +97,19 @@ export default function OwnerBeneficiariesPage() {
   useEffect(() => {
     if (!selectedVaultId) return undefined
     let cancelled = false
-    Promise.all([getVaultAssets(selectedVaultId), getVaultBeneficiaries(selectedVaultId)])
-      .then(([assetRes, benRes]) => {
+    getVaultAllocations(selectedVaultId)
+      .then((res) => {
         if (cancelled) return
-        setAssets(assetRes?.items || [])
-        setBeneficiaries(benRes?.items || [])
-        setRevokedHistory(benRes?.revokedHistory || [])
+        const normalized = (res?.assets || []).map((a) => {
+          const total = Number(a.totalPercentage) || 0
+          return {
+            ...a,
+            totalPercentage: total,
+            remainingPercentage: Math.max(0, 100 - total),
+            allocations: a.allocations || [],
+          }
+        })
+        setAssets(normalized)
         setDetailError('')
       })
       .catch((err) => {
@@ -114,9 +125,35 @@ export default function OwnerBeneficiariesPage() {
   }, [selectedVaultId, detailReloadTick])
 
   const selectedVault = useMemo(
-    () => vaults.find((v) => v.vaultId === selectedVaultId) || null,
+    () => vaults.find((v) => String(v.id) === String(selectedVaultId)) || null,
     [vaults, selectedVaultId],
   )
+  const canEditVault = !selectedVault || selectedVault.status === 'Draft' || selectedVault.status === 'Active'
+
+  // Gom danh sách người thụ hưởng từ các lượt phân bổ đang hiệu lực của từng tài sản
+  const beneficiaries = useMemo(() => {
+    const map = new Map()
+    for (const asset of assets) {
+      for (const alloc of asset.allocations) {
+        const key = alloc.beneficiaryEmail || String(alloc.beneficiaryId)
+        if (!map.has(key)) {
+          map.set(key, {
+            beneficiaryId: alloc.beneficiaryId,
+            fullName: alloc.beneficiaryName || 'Người thụ hưởng',
+            email: alloc.beneficiaryEmail || '',
+            allocations: [],
+          })
+        }
+        map.get(key).allocations.push({
+          ...alloc,
+          assetId: asset.assetId,
+          assetName: asset.assetName,
+          category: asset.category,
+        })
+      }
+    }
+    return Array.from(map.values())
+  }, [assets])
 
   const refreshAll = () => {
     setDetailLoading(true)
@@ -128,23 +165,36 @@ export default function OwnerBeneficiariesPage() {
     setDetailLoading(true)
     setDetailError('')
     setSuccessNotice('')
+    setRevokedHistory([])
     setSelectedVaultId(e.target.value)
   }
 
   const openAllocModal = ({ scope = 'asset', assetId = '', email = '' } = {}) => {
-    const fallbackAsset = assets.find((a) => a.remainingPercentage > 0)?.assetId || assets[0]?.assetId || ''
+    const fallbackAsset = assets.find((a) => a.remainingPercentage > 0)?.assetId ?? assets[0]?.assetId ?? ''
     setAllocScope(scope)
-    setAllocAssetId(assetId || fallbackAsset)
+    setAllocAssetId(String(assetId || fallbackAsset))
     setAllocEmail(email)
     setAllocPercentage('')
-    setAllocNote('')
     setAllocFieldErrors({})
     setAllocServerError('')
     setShowAllocModal(true)
   }
 
+  const openEditModal = (asset, alloc) => {
+    const maxAllowed = Math.min(100, (asset.remainingPercentage || 0) + (alloc.percentage || 0))
+    setEditingAlloc({
+      ...alloc,
+      assetId: asset.assetId,
+      assetName: asset.assetName,
+      maxAllowed,
+    })
+    setEditPercentage(String(alloc.percentage))
+    setEditFieldError('')
+    setEditServerError('')
+  }
+
   const modalSelectedAsset = useMemo(
-    () => assets.find((a) => a.assetId === allocAssetId) || null,
+    () => assets.find((a) => String(a.assetId) === String(allocAssetId)) || null,
     [assets, allocAssetId],
   )
 
@@ -180,19 +230,18 @@ export default function OwnerBeneficiariesPage() {
         await allocateAsset(selectedVaultId, allocAssetId, {
           email: cleanEmail,
           percentage: pct,
-          note: allocNote.trim(),
         })
         setSuccessNotice(`Đã phân bổ ${pct}% tài sản cho ${cleanEmail}.`)
       } else {
-        const res = await allocateVault(selectedVaultId, {
+        const created = await allocateVault(selectedVaultId, {
           email: cleanEmail,
           percentage: pct,
-          note: allocNote.trim(),
         })
+        const appliedCount = Array.isArray(created) ? created.length : 0
         setSuccessNotice(
-          res?.skippedCount > 0
-            ? `Đã phân bổ ${pct}% cho ${res.appliedCount} tài sản đủ tỷ lệ trống (bỏ qua ${res.skippedCount} tài sản đã vượt giới hạn).`
-            : `Đã phân bổ ${pct}% cho ${res?.appliedCount ?? 0} tài sản trong kho.`,
+          appliedCount > 0
+            ? `Đã phân bổ ${pct}% cho ${appliedCount} tài sản khả dụng trong kho.`
+            : `Đã lưu phân bổ ${pct}% cho kho lưu trữ.`,
         )
       }
       setShowAllocModal(false)
@@ -204,13 +253,59 @@ export default function OwnerBeneficiariesPage() {
     }
   }
 
+  const handleSubmitEditAllocation = async (e) => {
+    e.preventDefault()
+    if (!editingAlloc) return
+
+    const pct = Number(editPercentage)
+    if (!editPercentage || !Number.isFinite(pct) || pct <= 0 || pct > 100) {
+      setEditFieldError('Vui lòng nhập tỷ lệ phân bổ từ 1% đến 100%.')
+      return
+    }
+    if (pct > editingAlloc.maxAllowed) {
+      setEditFieldError(`Tỷ lệ tối đa có thể đặt cho tài sản này là ${editingAlloc.maxAllowed}%.`)
+      return
+    }
+
+    setEditFieldError('')
+    setEditServerError('')
+    setEditSubmitting(true)
+    try {
+      await updateAllocation(selectedVaultId, editingAlloc.allocationId, {
+        percentage: pct,
+        version: editingAlloc.version,
+      })
+      setSuccessNotice(`Đã cập nhật tỷ lệ phân bổ của ${editingAlloc.beneficiaryName} thành ${pct}%.`)
+      setEditingAlloc(null)
+      refreshAll()
+    } catch (err) {
+      setEditServerError(translateApiError(err))
+    } finally {
+      setEditSubmitting(false)
+    }
+  }
+
   const handleConfirmRemoveBeneficiary = async () => {
     if (!confirmRemoveBen) return
     setConfirmLoading(true)
     setConfirmError('')
     try {
-      await removeVaultBeneficiary(selectedVaultId, confirmRemoveBen.beneficiaryId)
-      setSuccessNotice(`Đã gỡ ${confirmRemoveBen.fullName} khỏi kho và thu hồi các phân bổ liên quan.`)
+      await Promise.all(
+        confirmRemoveBen.allocations.map((a) => revokeAllocation(selectedVaultId, a.allocationId)),
+      )
+      const now = new Date().toISOString()
+      setRevokedHistory((prev) => [
+        ...confirmRemoveBen.allocations.map((a) => ({
+          allocationId: a.allocationId,
+          beneficiaryName: confirmRemoveBen.fullName,
+          beneficiaryEmail: confirmRemoveBen.email,
+          assetName: a.assetName,
+          percentage: a.percentage,
+          revokedAt: now,
+        })),
+        ...prev,
+      ])
+      setSuccessNotice(`Đã gỡ ${confirmRemoveBen.fullName} khỏi kho và thu hồi ${confirmRemoveBen.allocations.length} phân bổ liên quan.`)
       setConfirmRemoveBen(null)
       refreshAll()
     } catch (err) {
@@ -225,7 +320,18 @@ export default function OwnerBeneficiariesPage() {
     setConfirmLoading(true)
     setConfirmError('')
     try {
-      await revokeAllocation(selectedVaultId, confirmRevokeAlloc.assetId, confirmRevokeAlloc.allocationId)
+      await revokeAllocation(selectedVaultId, confirmRevokeAlloc.allocationId)
+      setRevokedHistory((prev) => [
+        {
+          allocationId: confirmRevokeAlloc.allocationId,
+          beneficiaryName: confirmRevokeAlloc.beneficiaryName,
+          beneficiaryEmail: confirmRevokeAlloc.beneficiaryEmail,
+          assetName: confirmRevokeAlloc.assetName,
+          percentage: confirmRevokeAlloc.percentage,
+          revokedAt: new Date().toISOString(),
+        },
+        ...prev,
+      ])
       setSuccessNotice(`Đã thu hồi lượt phân bổ ${confirmRevokeAlloc.percentage}% của ${confirmRevokeAlloc.beneficiaryName}.`)
       setConfirmRevokeAlloc(null)
       refreshAll()
@@ -236,12 +342,8 @@ export default function OwnerBeneficiariesPage() {
     }
   }
 
-  const activeBeneficiaries = useMemo(
-    () => beneficiaries.filter((b) => b.status === 'Active'),
-    [beneficiaries],
-  )
   const completedAssetsCount = useMemo(
-    () => assets.filter((a) => a.allocatedPercentage === 100).length,
+    () => assets.filter((a) => a.totalPercentage === 100).length,
     [assets],
   )
   const totalActiveAllocations = useMemo(
@@ -253,11 +355,11 @@ export default function OwnerBeneficiariesPage() {
 
   const filteredAssets = useMemo(() => {
     return assets.filter((asset) => {
-      if (completionFilter === 'incomplete' && asset.allocatedPercentage === 100) return false
-      if (completionFilter === 'complete' && asset.allocatedPercentage !== 100) return false
+      if (completionFilter === 'incomplete' && asset.totalPercentage === 100) return false
+      if (completionFilter === 'complete' && asset.totalPercentage !== 100) return false
       if (normalizedQuery) {
         const benText = asset.allocations.map((a) => `${a.beneficiaryName} ${a.beneficiaryEmail}`).join(' ')
-        const hay = normalizeText(`${asset.name} ${asset.category} ${benText}`)
+        const hay = normalizeText(`${asset.assetName} ${asset.category} ${benText}`)
         if (!hay.includes(normalizedQuery)) return false
       }
       return true
@@ -267,7 +369,7 @@ export default function OwnerBeneficiariesPage() {
   const filteredBeneficiaries = useMemo(() => {
     if (!normalizedQuery) return beneficiaries
     return beneficiaries.filter((b) => {
-      const assetNames = [...b.activeAllocations, ...b.revokedAllocations].map((a) => a.assetName).join(' ')
+      const assetNames = b.allocations.map((a) => a.assetName).join(' ')
       const hay = normalizeText(`${b.fullName} ${b.email} ${assetNames}`)
       return hay.includes(normalizedQuery)
     })
@@ -288,23 +390,19 @@ export default function OwnerBeneficiariesPage() {
       key: 'allocations',
       label: 'Phân bổ hiệu lực',
       render: (row) => (
-        row.activeAllocations.length > 0 ? (
-          <div className="d-flex flex-wrap gap-2">
-            {row.activeAllocations.map((a) => (
-              <span key={a.allocationId} className="av-notif-code">
-                {a.assetName}: {a.percentage}%
-              </span>
-            ))}
-          </div>
-        ) : (
-          <span className="fs-13 av-muted">Không còn phân bổ hiệu lực</span>
-        )
+        <div className="d-flex flex-wrap gap-2">
+          {row.allocations.map((a) => (
+            <span key={a.allocationId} className="av-notif-code">
+              {a.assetName}: {a.percentage}%
+            </span>
+          ))}
+        </div>
       ),
     },
     {
       key: 'status',
       label: 'Trạng thái',
-      render: (row) => <StatusBadge status={row.status} />,
+      render: () => <StatusBadge status="Active" />,
     },
     {
       key: 'actions',
@@ -314,25 +412,25 @@ export default function OwnerBeneficiariesPage() {
           <button
             type="button"
             className="av-ghost-btn is-sm"
+            disabled={!canEditVault}
             onClick={() => openAllocModal({ scope: 'asset', email: row.email })}
           >
             <Plus size={15} aria-hidden="true" />
             <span>Phân bổ thêm</span>
           </button>
-          {row.status === 'Active' && (
-            <button
-              type="button"
-              className="av-ghost-btn is-sm"
-              style={{ color: 'var(--av-red)', borderColor: 'var(--av-red-border)' }}
-              onClick={() => {
-                setConfirmError('')
-                setConfirmRemoveBen(row)
-              }}
-            >
-              <UserMinus size={15} aria-hidden="true" />
-              <span>Gỡ khỏi kho</span>
-            </button>
-          )}
+          <button
+            type="button"
+            className="av-ghost-btn is-sm"
+            disabled={!canEditVault}
+            style={{ color: 'var(--av-red)', borderColor: 'var(--av-red-border)' }}
+            onClick={() => {
+              setConfirmError('')
+              setConfirmRemoveBen(row)
+            }}
+          >
+            <UserMinus size={15} aria-hidden="true" />
+            <span>Gỡ khỏi kho</span>
+          </button>
         </div>
       ),
     },
@@ -436,7 +534,7 @@ export default function OwnerBeneficiariesPage() {
           <button
             type="button"
             className="av-btn is-sm"
-            disabled={!assets.length}
+            disabled={!assets.length || !canEditVault}
             onClick={() => openAllocModal({ scope: 'asset' })}
           >
             <Plus size={16} aria-hidden="true" />
@@ -458,7 +556,7 @@ export default function OwnerBeneficiariesPage() {
             onChange={handleVaultChange}
           >
             {vaults.map((v) => (
-              <option key={v.vaultId} value={v.vaultId}>{v.name}</option>
+              <option key={v.id} value={v.id}>{v.name}</option>
             ))}
           </select>
           {selectedVault && <StatusBadge status={selectedVault.status} />}
@@ -468,11 +566,17 @@ export default function OwnerBeneficiariesPage() {
         </div>
       </div>
 
+      {!canEditVault && selectedVault && (
+        <Alert variant="mock">
+          Kho đang ở trạng thái <strong>{selectedVault.status}</strong> nên tạm khóa chỉnh sửa phân bổ người thụ hưởng.
+        </Alert>
+      )}
+
       {/* Thẻ tóm tắt */}
       <div className="av-stat-grid">
         <div className="av-stat-card">
           <span className="av-stat-label">Người thụ hưởng hiệu lực</span>
-          <strong className="av-stat-value">{activeBeneficiaries.length}</strong>
+          <strong className="av-stat-value">{beneficiaries.length}</strong>
           <span className="av-stat-sub">Đang nhận phân bổ trong kho</span>
         </div>
         <div className="av-stat-card">
@@ -513,7 +617,7 @@ export default function OwnerBeneficiariesPage() {
             className={`av-filter-tab ${activeTab === 'beneficiaries' ? 'is-active' : ''}`.trim()}
             onClick={() => setActiveTab('beneficiaries')}
           >
-            Danh sách người thụ hưởng ({activeBeneficiaries.length})
+            Danh sách người thụ hưởng ({beneficiaries.length})
           </button>
         </div>
 
@@ -574,21 +678,21 @@ export default function OwnerBeneficiariesPage() {
         ) : (
           <div className="av-alloc-grid">
             {filteredAssets.map((asset) => {
-              const isFull = asset.allocatedPercentage === 100
+              const isFull = asset.totalPercentage === 100
               return (
                 <article key={asset.assetId} className="av-alloc-card">
                   <div className="av-alloc-card-head">
                     <div>
-                      <h2 className="av-alloc-title">{asset.name}</h2>
+                      <h2 className="av-alloc-title">{asset.assetName}</h2>
                       <p className="av-alloc-sub">{asset.category}</p>
                     </div>
                     <div className="d-flex align-items-center gap-2 flex-wrap">
                       <StatusBadge
-                        status={isFull ? 'Completed' : asset.allocatedPercentage > 0 ? 'InProgress' : 'PendingVerification'}
+                        status={isFull ? 'Completed' : asset.totalPercentage > 0 ? 'InProgress' : 'PendingVerification'}
                         label={
                           isFull
                             ? 'Đã đủ 100%'
-                            : asset.allocatedPercentage > 0
+                            : asset.totalPercentage > 0
                               ? `Còn trống ${asset.remainingPercentage}%`
                               : 'Chưa phân bổ'
                         }
@@ -596,7 +700,7 @@ export default function OwnerBeneficiariesPage() {
                       <button
                         type="button"
                         className="av-ghost-btn is-sm"
-                        disabled={isFull}
+                        disabled={isFull || !canEditVault}
                         onClick={() => openAllocModal({ scope: 'asset', assetId: asset.assetId })}
                       >
                         <Plus size={15} aria-hidden="true" />
@@ -607,18 +711,18 @@ export default function OwnerBeneficiariesPage() {
 
                   <div className="av-alloc-progress-head">
                     <span>Tổng tỷ lệ đã phân bổ</span>
-                    <strong>{asset.allocatedPercentage}% / 100%</strong>
+                    <strong>{asset.totalPercentage}% / 100%</strong>
                   </div>
                   <div
                     className="av-alloc-bar"
                     role="progressbar"
-                    aria-valuenow={asset.allocatedPercentage}
+                    aria-valuenow={asset.totalPercentage}
                     aria-valuemin={0}
                     aria-valuemax={100}
                   >
                     <div
                       className={`av-alloc-bar-fill ${isFull ? 'is-complete' : ''}`.trim()}
-                      style={{ width: `${asset.allocatedPercentage}%` }}
+                      style={{ width: `${asset.totalPercentage}%` }}
                     />
                   </div>
 
@@ -631,18 +735,31 @@ export default function OwnerBeneficiariesPage() {
                             <div className="fw-semibold">{alloc.beneficiaryName}</div>
                             <div className="fs-13 av-muted">{alloc.beneficiaryEmail}</div>
                           </div>
-                          <button
-                            type="button"
-                            className="av-alloc-chip-remove"
-                            aria-label={`Thu hồi phân bổ của ${alloc.beneficiaryName} tại ${asset.name}`}
-                            title="Thu hồi phân bổ này"
-                            onClick={() => {
-                              setConfirmError('')
-                              setConfirmRevokeAlloc({ ...alloc, assetId: asset.assetId, assetName: asset.name })
-                            }}
-                          >
-                            <X size={15} />
-                          </button>
+                          {canEditVault && (
+                            <div className="d-flex align-items-center gap-1">
+                              <button
+                                type="button"
+                                className="av-alloc-chip-remove"
+                                aria-label={`Sửa tỷ lệ của ${alloc.beneficiaryName} tại ${asset.assetName}`}
+                                title="Sửa tỷ lệ phần trăm"
+                                onClick={() => openEditModal(asset, alloc)}
+                              >
+                                <Pencil size={14} />
+                              </button>
+                              <button
+                                type="button"
+                                className="av-alloc-chip-remove"
+                                aria-label={`Thu hồi phân bổ của ${alloc.beneficiaryName} tại ${asset.assetName}`}
+                                title="Thu hồi phân bổ này"
+                                onClick={() => {
+                                  setConfirmError('')
+                                  setConfirmRevokeAlloc({ ...alloc, assetId: asset.assetId, assetName: asset.assetName })
+                                }}
+                              >
+                                <X size={15} />
+                              </button>
+                            </div>
+                          )}
                         </div>
                       ))}
                     </div>
@@ -682,7 +799,7 @@ export default function OwnerBeneficiariesPage() {
         </>
       )}
 
-      {/* Modal phân bổ tài sản / cả kho */}
+      {/* Modal thêm phân bổ tài sản / cả kho */}
       <AvModal
         show={showAllocModal}
         onHide={() => !allocSubmitting && setShowAllocModal(false)}
@@ -750,10 +867,10 @@ export default function OwnerBeneficiariesPage() {
             }}
             error={allocFieldErrors.email}
           >
-            {activeBeneficiaries.length > 0 && (
+            {beneficiaries.length > 0 && (
               <div className="av-preset-row">
                 <span className="fs-13 av-muted">Chọn nhanh:</span>
-                {activeBeneficiaries.map((b) => (
+                {beneficiaries.map((b) => (
                   <button
                     key={b.beneficiaryId}
                     type="button"
@@ -786,7 +903,7 @@ export default function OwnerBeneficiariesPage() {
               >
                 {assets.map((a) => (
                   <option key={a.assetId} value={a.assetId}>
-                    {a.name} (còn trống {a.remainingPercentage}%)
+                    {a.assetName} (còn trống {a.remainingPercentage}%)
                   </option>
                 ))}
               </select>
@@ -840,20 +957,53 @@ export default function OwnerBeneficiariesPage() {
               )}
             </div>
           </TextField>
+        </form>
+      </AvModal>
 
-          <div className="av-field mb-0">
-            <label className="av-label" htmlFor="alloc-note">
-              Ghi chú phân bổ <span className="av-optional">(không bắt buộc)</span>
-            </label>
-            <textarea
-              id="alloc-note"
-              className="av-textarea"
-              style={{ minHeight: 74 }}
-              placeholder="Ví dụ: Phần thừa kế chính cho tài khoản tiết kiệm."
-              value={allocNote}
-              onChange={(e) => setAllocNote(e.target.value)}
-            />
-          </div>
+      {/* Modal cập nhật tỷ lệ % phân bổ */}
+      <AvModal
+        show={Boolean(editingAlloc)}
+        onHide={() => !editSubmitting && setEditingAlloc(null)}
+        size="sm"
+        title="Cập nhật tỷ lệ phân bổ"
+        subtitle={editingAlloc ? `${editingAlloc.beneficiaryName} • ${editingAlloc.assetName}` : undefined}
+        footer={(
+          <>
+            <button
+              type="button"
+              className="av-ghost-btn is-sm"
+              onClick={() => setEditingAlloc(null)}
+              disabled={editSubmitting}
+            >
+              Hủy
+            </button>
+            <button
+              type="submit"
+              form="owner-edit-alloc-form"
+              className="av-btn is-sm"
+              disabled={editSubmitting}
+            >
+              {editSubmitting ? 'Đang cập nhật...' : 'Cập nhật tỷ lệ'}
+            </button>
+          </>
+        )}
+      >
+        <form id="owner-edit-alloc-form" onSubmit={handleSubmitEditAllocation} noValidate>
+          <Alert variant="error">{editServerError}</Alert>
+          <TextField
+            label="Tỷ lệ phân bổ mới (%)"
+            type="number"
+            min={1}
+            max={100}
+            mark="required"
+            hint={editingAlloc ? `Tối đa có thể đặt cho tài sản này: ${editingAlloc.maxAllowed}%` : undefined}
+            value={editPercentage}
+            onChange={(e) => {
+              setEditPercentage(e.target.value)
+              setEditFieldError('')
+            }}
+            error={editFieldError}
+          />
         </form>
       </AvModal>
 
@@ -868,7 +1018,7 @@ export default function OwnerBeneficiariesPage() {
         title="Xác nhận gỡ người thụ hưởng"
         message={
           confirmRemoveBen
-            ? `Bạn chuẩn bị gỡ ${confirmRemoveBen.fullName} (${confirmRemoveBen.email}) khỏi ${selectedVault?.name}. Toàn bộ ${confirmRemoveBen.activeCount} lượt phân bổ liên quan sẽ chuyển sang trạng thái Đã thu hồi.`
+            ? `Bạn chuẩn bị gỡ ${confirmRemoveBen.fullName} (${confirmRemoveBen.email}) khỏi ${selectedVault?.name}. Toàn bộ ${confirmRemoveBen.allocations.length} lượt phân bổ liên quan sẽ bị thu hồi.`
             : ''
         }
         confirmLabel="Gỡ khỏi kho"

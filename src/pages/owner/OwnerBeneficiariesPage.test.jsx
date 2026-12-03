@@ -38,7 +38,7 @@ describe('Quản lý người thụ hưởng & phân bổ tài sản (Owner)', (
     expect(screen.getByText('Tài khoản GitHub Organization & Chứng chỉ')).toBeInTheDocument()
   })
 
-  it('chặn tự thụ hưởng (BR-10), từ chối email chưa hợp lệ và kiểm tra giới hạn 100% (BR-09)', async () => {
+  it('kiểm tra đầy đủ luật nghiệp vụ và sửa tỷ lệ phân bổ theo contract Swagger', async () => {
     const user = userEvent.setup()
     renderApp('/')
     await loginAsOwner(user)
@@ -48,13 +48,13 @@ describe('Quản lý người thụ hưởng & phân bổ tài sản (Owner)', (
     await user.click(screen.getByRole('button', { name: 'Phân bổ tài sản' }))
     const dialog = await screen.findByRole('dialog')
 
-    // 1. Tự chỉ định chính email của mình
+    // 1. Tự chỉ định chính email của mình (CANNOT_ALLOCATE_TO_SELF)
     await user.type(within(dialog).getByLabelText(/Email người thụ hưởng/i), 'multi@example.com')
     await user.type(within(dialog).getByLabelText(/Tỷ lệ phân bổ/i), '20')
     await user.click(within(dialog).getByRole('button', { name: 'Lưu phân bổ' }))
     expect(await within(dialog).findByText('Bạn không thể tự chỉ định chính mình làm người thụ hưởng.')).toBeInTheDocument()
 
-    // 2. Nhập quá phần còn lại (Vietcombank Priority chỉ còn 40%)
+    // 2. Nhập quá phần còn lại (ALLOCATION_EXCEEDS_100)
     const emailInput = within(dialog).getByLabelText(/Email người thụ hưởng/i)
     const pctInput = within(dialog).getByLabelText(/Tỷ lệ phân bổ/i)
     await user.clear(emailInput)
@@ -64,7 +64,7 @@ describe('Quản lý người thụ hưởng & phân bổ tài sản (Owner)', (
     await user.click(within(dialog).getByRole('button', { name: 'Lưu phân bổ' }))
     expect(await within(dialog).findByText('Tài sản này chỉ còn 40% chưa phân bổ.')).toBeInTheDocument()
 
-    // 3. Tài khoản bị khóa / chưa tồn tại bị từ chối với BENEFICIARY_NOT_ELIGIBLE
+    // 3. Tài khoản bị khóa / chưa tồn tại (BENEFICIARY_NOT_ELIGIBLE)
     await user.clear(emailInput)
     await user.type(emailInput, 'locked@example.com')
     await user.clear(pctInput)
@@ -74,7 +74,7 @@ describe('Quản lý người thụ hưởng & phân bổ tài sản (Owner)', (
       'Email này chưa có tài khoản hoạt động hoặc không đủ điều kiện làm người thụ hưởng.',
     )
 
-    // 4. Phân bổ trùng người thụ hưởng đã có trên cùng tài sản → DUPLICATE_BENEFICIARY
+    // 4. Phân bổ trùng người thụ hưởng trên cùng tài sản (DUPLICATE_BENEFICIARY)
     await user.clear(emailInput)
     await user.type(emailInput, 'beneficiary@example.com')
     await user.click(within(dialog).getByRole('button', { name: 'Lưu phân bổ' }))
@@ -82,18 +82,33 @@ describe('Quản lý người thụ hưởng & phân bổ tài sản (Owner)', (
       'Người thụ hưởng này đã được phân bổ cho tài sản này rồi.',
     )
 
-    // 5. Phân bổ 40% hợp lệ cho minhanh@example.com → đạt 100% và tự gán thêm role Beneficiary
+    // 5. Phân bổ 30% hợp lệ cho minhanh@example.com và sửa lại thành 40% qua PUT /allocations/{id}
     await user.clear(emailInput)
     await user.type(emailInput, 'minhanh@example.com')
+    await user.clear(pctInput)
+    await user.type(pctInput, '30')
     await user.click(within(dialog).getByRole('button', { name: 'Lưu phân bổ' }))
 
-    expect(await screen.findByText(/Đã phân bổ 40% tài sản cho minhanh@example.com/)).toBeInTheDocument()
+    expect(await screen.findByText(/Đã phân bổ 30% tài sản cho minhanh@example.com/)).toBeInTheDocument()
     expect((await screen.findAllByText('Nguyễn Minh Anh')).length).toBeGreaterThan(0)
     const targetUser = db().users.find((u) => u.email === 'minhanh@example.com')
     expect(targetUser.roles).toContain('Beneficiary')
+
+    // Sửa tỷ lệ từ 30% -> 40%
+    const editBtn = await screen.findByRole('button', {
+      name: 'Sửa tỷ lệ của Nguyễn Minh Anh tại Tài khoản tiết kiệm Vietcombank Priority',
+    })
+    await user.click(editBtn)
+    const editDialog = await screen.findByRole('dialog')
+    const editInput = within(editDialog).getByLabelText(/Tỷ lệ phân bổ mới/i)
+    await user.clear(editInput)
+    await user.type(editInput, '40')
+    await user.click(within(editDialog).getByRole('button', { name: 'Cập nhật tỷ lệ' }))
+
+    expect(await screen.findByText(/Đã cập nhật tỷ lệ phân bổ của Nguyễn Minh Anh thành 40%/)).toBeInTheDocument()
   })
 
-  it('hỗ trợ phân bổ cả kho và gỡ người thụ hưởng khỏi kho (BENOWN-02)', async () => {
+  it('hỗ trợ phân bổ cả kho và gỡ người thụ hưởng khỏi kho', async () => {
     const user = userEvent.setup()
     renderApp('/')
     await loginAsOwner(user)
@@ -108,7 +123,7 @@ describe('Quản lý người thụ hưởng & phân bổ tài sản (Owner)', (
     await user.click(within(dialog).getByRole('button', { name: '25%' }))
     await user.click(within(dialog).getByRole('button', { name: 'Lưu phân bổ' }))
 
-    expect(await screen.findByText(/Đã phân bổ 25% cho 2 tài sản đủ tỷ lệ trống/)).toBeInTheDocument()
+    expect(await screen.findByText(/Đã phân bổ 25% cho 2 tài sản khả dụng trong kho/)).toBeInTheDocument()
 
     // Chuyển sang tab Danh sách người thụ hưởng và gỡ Phạm Thụ Hưởng
     await user.click(screen.getByRole('tab', { name: /Danh sách người thụ hưởng/i }))

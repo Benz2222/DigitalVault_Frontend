@@ -39,6 +39,10 @@ const BY_CODE = {
   CANNOT_ALLOCATE_TO_SELF: 'Bạn không thể tự chỉ định chính mình làm người thụ hưởng.',
   BENEFICIARY_NOT_ELIGIBLE: 'Email này chưa có tài khoản hoạt động hoặc không đủ điều kiện làm người thụ hưởng.',
   DUPLICATE_BENEFICIARY: 'Người thụ hưởng này đã được phân bổ cho tài sản này rồi.',
+  VAULT_NOT_EDITABLE: 'Kho lưu trữ hiện không ở trạng thái cho phép chỉnh sửa phân bổ.',
+  HANDOVER_IN_PROGRESS: 'Kho đang trong quy trình bàn giao nên không thể thay đổi phân bổ.',
+  VAULT_HAS_NO_ASSETS: 'Kho lưu trữ hiện chưa có tài sản hoạt động nào để phân bổ.',
+  CONCURRENCY_CONFLICT: 'Dữ liệu vừa được cập nhật ở nơi khác. Vui lòng tải lại và thử lại.',
   STEP_UP_REQUIRED: 'Vui lòng xác thực mã OTP để tiếp tục.',
 }
 

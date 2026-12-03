@@ -1,43 +1,45 @@
 import axiosClient from './axiosClient'
 
-/** GET /vaults → Danh sách kho của chủ sở hữu */
-export async function getOwnerVaults() {
-  const res = await axiosClient.get('/vaults')
+/** GET /vaults → VaultDtoPagedResult { items, page, pageSize, totalCount } */
+export async function getOwnerVaults(params = { page: 1, pageSize: 50 }) {
+  const res = await axiosClient.get('/vaults', { params })
   return res.data
 }
 
-/** GET /vaults/{vaultId}/assets → Danh sách tài sản & tiến độ phân bổ trong kho (không chứa bí mật) */
-export async function getVaultAssets(vaultId) {
-  const res = await axiosClient.get(`/vaults/${vaultId}/assets`)
+/** GET /vaults/{vaultId}/allocations → VaultAllocationsDto { vaultId, assets } */
+export async function getVaultAllocations(vaultId) {
+  const res = await axiosClient.get(`/vaults/${vaultId}/allocations`)
   return res.data
 }
 
-/** GET /vaults/{vaultId}/beneficiaries → Danh sách người thụ hưởng & phân bổ thuộc kho */
-export async function getVaultBeneficiaries(vaultId) {
-  const res = await axiosClient.get(`/vaults/${vaultId}/beneficiaries`)
+/** POST /vaults/{vaultId}/assets/{assetId}/allocations → AllocationDto */
+export async function allocateAsset(vaultId, assetId, { email, percentage }) {
+  const res = await axiosClient.post(`/vaults/${vaultId}/assets/${assetId}/allocations`, {
+    email,
+    percentage,
+  })
   return res.data
 }
 
-/** POST /vaults/{vaultId}/assets/{assetId}/allocations → Phân bổ tỷ lệ % cho một tài sản */
-export async function allocateAsset(vaultId, assetId, payload) {
-  const res = await axiosClient.post(`/vaults/${vaultId}/assets/${assetId}/allocations`, payload)
+/** POST /vaults/{vaultId}/beneficiary-allocations → VaultAllocationCreatedDto[] */
+export async function allocateVault(vaultId, { email, percentage }) {
+  const res = await axiosClient.post(`/vaults/${vaultId}/beneficiary-allocations`, {
+    email,
+    percentage,
+  })
   return res.data
 }
 
-/** POST /vaults/{vaultId}/beneficiary-allocations → Phân bổ tỷ lệ % cho các tài sản khả dụng trong cả kho */
-export async function allocateVault(vaultId, payload) {
-  const res = await axiosClient.post(`/vaults/${vaultId}/beneficiary-allocations`, payload)
+/** PUT /vaults/{vaultId}/allocations/{allocationId} → AllocationDto */
+export async function updateAllocation(vaultId, allocationId, { percentage, version }) {
+  const res = await axiosClient.put(`/vaults/${vaultId}/allocations/${allocationId}`, {
+    percentage,
+    version,
+  })
   return res.data
 }
 
-/** DELETE /vaults/{vaultId}/assets/{assetId}/allocations/{allocationId} → Thu hồi 1 lượt phân bổ */
-export async function revokeAllocation(vaultId, assetId, allocationId) {
-  const res = await axiosClient.delete(`/vaults/${vaultId}/assets/${assetId}/allocations/${allocationId}`)
-  return res.data
-}
-
-/** DELETE /vaults/{vaultId}/beneficiaries/{beneficiaryId} → Gỡ người thụ hưởng khỏi kho */
-export async function removeVaultBeneficiary(vaultId, beneficiaryId) {
-  const res = await axiosClient.delete(`/vaults/${vaultId}/beneficiaries/${beneficiaryId}`)
-  return res.data
+/** DELETE /vaults/{vaultId}/allocations/{allocationId} → 204 */
+export async function revokeAllocation(vaultId, allocationId) {
+  await axiosClient.delete(`/vaults/${vaultId}/allocations/${allocationId}`)
 }
