@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { LogOut, Menu, X } from 'lucide-react'
+import { getUnreadCount, NOTIFICATION_UPDATED_EVENT } from '../../callapi/notificationApi'
 import { PORTALS } from '../../config/portals'
 import { useAuth } from '../../hooks/useAuth'
 import { ROLE_INFO, roleLabel } from '../../utils/roleRoutes'
@@ -17,10 +18,28 @@ export default function PortalLayout({ role }) {
   const { user, logout } = useAuth()
   const location = useLocation()
   const [openPath, setOpenPath] = useState(null)
+  const [unreadCount, setUnreadCount] = useState(0)
   // Menu tự đóng khi đổi trang: chỉ "mở" nếu vẫn đang ở trang lúc bấm mở.
   const open = openPath === location.pathname
   const portal = PORTALS[role]
   const prefix = ROLE_INFO[role].prefix
+
+  useEffect(() => {
+    let cancelled = false
+    const loadUnread = () => {
+      getUnreadCount(role)
+        .then((res) => {
+          if (!cancelled) setUnreadCount(res?.unreadCount ?? 0)
+        })
+        .catch(() => {})
+    }
+    loadUnread()
+    window.addEventListener(NOTIFICATION_UPDATED_EVENT, loadUnread)
+    return () => {
+      cancelled = true
+      window.removeEventListener(NOTIFICATION_UPDATED_EVENT, loadUnread)
+    }
+  }, [role])
 
   // ProtectedRoute tự đưa về trang chủ khi phiên bị xóa.
   const onLogout = logout
@@ -39,19 +58,27 @@ export default function PortalLayout({ role }) {
           {portal.sections.map((section) => (
             <div key={section.title}>
               <div className="av-section-title">{section.title}</div>
-              {section.items.map(({ path, label, icon: Icon, soon }) => (
-                <NavLink
-                  key={path}
-                  to={`${prefix}/${path}`}
-                  className={({ isActive }) => `av-nav-item ${isActive ? 'active' : ''} ${soon ? 'is-disabled' : ''}`}
-                  aria-disabled={soon ? 'true' : undefined}
-                  tabIndex={soon ? -1 : undefined}
-                >
-                  <Icon size={20} aria-hidden="true" />
-                  <span>{label}</span>
-                  {soon && <span className="av-nav-soon">Sắp có</span>}
-                </NavLink>
-              ))}
+              {section.items.map(({ path, label, icon: Icon, soon }) => {
+                const isNotifItem = path === 'notifications' || path === 'mailbox'
+                return (
+                  <NavLink
+                    key={path}
+                    to={`${prefix}/${path}`}
+                    className={({ isActive }) => `av-nav-item ${isActive ? 'active' : ''} ${soon ? 'is-disabled' : ''}`}
+                    aria-disabled={soon ? 'true' : undefined}
+                    tabIndex={soon ? -1 : undefined}
+                  >
+                    <Icon size={20} aria-hidden="true" />
+                    <span>{label}</span>
+                    {soon && <span className="av-nav-soon">Sắp có</span>}
+                    {!soon && isNotifItem && unreadCount > 0 && (
+                      <span className="av-nav-badge" aria-label={`${unreadCount} thông báo chưa đọc`}>
+                        {unreadCount > 99 ? '99+' : unreadCount}
+                      </span>
+                    )}
+                  </NavLink>
+                )
+              })}
             </div>
           ))}
         </nav>
