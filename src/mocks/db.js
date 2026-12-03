@@ -1,9 +1,8 @@
 // "Database" giả cho MSW (test msw/node và khi bật VITE_USE_MOCK=true): người dùng theo hợp đồng BE /api/v1
 // + dữ liệu thông báo mô phỏng. Lưu trong localStorage để giữ trạng thái sau F5. Không dùng cho BE thật.
 const STORAGE_KEY = 'aeterna.mock.db'
-// 4: thêm phiên mock và verifier mật khẩu; không tải lại model credentials cũ.
 // 3: gộp dữ liệu người dùng /api/v1 (trường id) với thông báo; cũ hơn → seed lại.
-const VERSION = 4
+const VERSION = 3
 
 // Đúng quy tắc mật khẩu BE: 12–128 ký tự, có chữ và số.
 export const DEMO_PASSWORD = 'Demo-password-2026-vault'

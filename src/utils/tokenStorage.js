@@ -1,8 +1,6 @@
 // Phiên lưu trong sessionStorage: đóng tab là mất, mỗi tab một phiên riêng.
 const KEY = 'aeterna.session'
 const PORTAL_KEY = 'aeterna.portal'
-let sessionRevision = 0
-export const getSessionRevision = () => sessionRevision
 
 function safeStorage() {
   try {
@@ -24,8 +22,7 @@ export function getSession() {
 }
 
 /** Lưu từ TokenResponse của BE: { accessToken, refreshToken, user: { id, roles, ... } }. */
-export function saveTokens(tokenDto, { sameSession = false } = {}) {
-  if (!sameSession) sessionRevision += 1
+export function saveTokens(tokenDto) {
   const user = tokenDto.user ?? {}
   const session = {
     userId: user.id ?? tokenDto.userId ?? null,
@@ -46,7 +43,6 @@ export function getRefreshToken() {
 }
 
 export function clearSession() {
-  sessionRevision += 1
   safeStorage()?.removeItem(KEY)
 }
 
