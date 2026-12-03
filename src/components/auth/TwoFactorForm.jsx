@@ -3,7 +3,7 @@ import * as authApi from '../../callapi/authApi'
 import { useAuth } from '../../hooks/useAuth'
 import { translateApiError } from '../../utils/apiErrors'
 import { isAppMethod } from '../../utils/twoFactor'
-import { validateOtp } from '../../utils/validators'
+import { normalizeTwoFactorCode, validateTwoFactorCode } from '../../utils/validators'
 import Alert from '../common/Alert'
 import TextField from '../common/TextField'
 
@@ -20,7 +20,7 @@ export default function TwoFactorForm({ challenge, onBack }) {
 
   const onSubmit = async (e) => {
     e.preventDefault()
-    const msg = validateOtp(code)
+    const msg = validateTwoFactorCode(code)
     setError(msg)
     setInfo('')
     if (msg) return
@@ -51,19 +51,23 @@ export default function TwoFactorForm({ challenge, onBack }) {
       <Alert variant="success">{info}</Alert>
       <TextField
         label="Mã xác thực"
-        inputMode="numeric"
         autoComplete="one-time-code"
-        maxLength={8}
+        autoCapitalize="characters"
+        spellCheck={false}
+        maxLength={32}
         placeholder="------"
         inputClassName="is-otp"
         value={code}
         onChange={(e) => {
-          setCode(e.target.value.replace(/\D/g, ''))
+          setCode(normalizeTwoFactorCode(e.target.value))
           setError('')
         }}
         error={error}
         autoFocus
       />
+      <p className="av-muted fs-14" style={{ margin: '-8px 0 16px' }}>
+        Không nhận được mã hoặc mất thiết bị? Nhập <b>mã khôi phục</b> (dạng ABCDE-23456).
+      </p>
       <button type="submit" className="av-btn is-block" disabled={busy}>
         {busy ? 'Đang kiểm tra…' : 'Xác nhận'}
       </button>

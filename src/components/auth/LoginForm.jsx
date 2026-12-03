@@ -10,9 +10,8 @@ import GoogleButton from './GoogleButton'
 
 const LOGIN_ERRORS = { 401: 'Email hoặc mật khẩu không đúng.' }
 
-// BE chưa mô tả lỗi "email chưa xác nhận" trong swagger → nhận diện theo code/câu chữ.
-const isUnverified = (err) => /NOT_VERIFIED|UNVERIFIED|EMAIL_NOT_CONFIRMED/i.test(err?.code ?? '')
-  || /not (yet )?(verified|confirmed)|unverified/i.test(err?.message ?? '')
+// Swagger: POST /auth/login → 401 code EMAIL_NOT_VERIFIED khi tài khoản chưa xác nhận email.
+const isUnverified = (err) => err?.code === 'EMAIL_NOT_VERIFIED'
 
 /**
  * Vào thẳng: AuthContext chuyển sang "authenticated", trang đăng nhập tự điều hướng.

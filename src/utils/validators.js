@@ -1,10 +1,10 @@
-// Kiểm tra sớm phía FE, bám theo quy tắc BE (/api/v1, đã gọi thử ngày 2026-12-03). BE luôn kiểm tra lại.
+// Kiểm tra sớm phía FE, bám theo swagger BE /api/v1 (minLength/maxLength + mô tả mật khẩu). BE luôn kiểm tra lại.
 export const LIMITS = Object.freeze({
   fullName: 100,
   email: 150,
   phone: 20,
   identityNumber: 20,
-  passwordMin: 20,
+  passwordMin: 12,
   passwordMax: 128,
 })
 
@@ -25,7 +25,7 @@ export function validateLoginPassword(value) {
   return value ? '' : 'Vui lòng nhập mật khẩu.'
 }
 
-/** Mật khẩu mới theo BE: 20–128 ký tự, có ít nhất một chữ cái và một chữ số. */
+/** Mật khẩu mới theo BE: 12–128 ký tự, có ít nhất một chữ cái và một chữ số (không bắt ký tự đặc biệt). */
 export function validateNewPassword(value) {
   const v = value ?? ''
   if (!v) return 'Vui lòng nhập mật khẩu.'
@@ -88,6 +88,20 @@ export function validateOtp(value) {
   if (!v) return 'Vui lòng nhập mã xác thực.'
   if (!/^\d{4,8}$/.test(v)) return 'Mã xác thực chỉ gồm chữ số.'
   return ''
+}
+
+/** Ký tự được gõ vào ô mã 2FA: chữ số, chữ cái, dấu "-" (mã khôi phục dạng ABCDE-23456), viết hoa. */
+export function normalizeTwoFactorCode(value) {
+  return (value ?? '').toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 32)
+}
+
+/** Mã 2FA theo BE: mã 6 chữ số, hoặc mã khôi phục (tối đa 32 ký tự, vd ABCDE-23456). */
+export function validateTwoFactorCode(value) {
+  const v = (value ?? '').trim()
+  if (!v) return 'Vui lòng nhập mã xác thực.'
+  if (/^\d+$/.test(v)) return v.length === 6 ? '' : 'Mã xác thực gồm 6 chữ số.'
+  if (/^[A-Z0-9]+(-[A-Z0-9]+)+$/i.test(v) && v.length <= 32) return ''
+  return 'Mã không hợp lệ. Nhập mã 6 chữ số hoặc mã khôi phục dạng ABCDE-23456.'
 }
 
 /** Dữ liệu gửi BE theo RegisterRequest { fullName, email, password }. */
