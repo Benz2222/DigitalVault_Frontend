@@ -7,6 +7,7 @@ const DEFAULT_BY_STATUS = {
   404: 'Không tìm thấy dữ liệu yêu cầu.',
   409: 'Dữ liệu đã thay đổi hoặc bị trùng. Vui lòng tải lại và thử lại.',
   413: 'Tệp tải lên quá lớn.',
+  422: 'Dữ liệu chưa hợp lệ hoặc thiếu thông tin bắt buộc.',
   428: 'Cần xác thực bổ sung trước khi tiếp tục.',
   429: 'Bạn thao tác quá nhanh. Vui lòng chờ khoảng 1 phút rồi thử lại.',
   500: 'Máy chủ đang gặp sự cố. Vui lòng thử lại sau ít phút.',
@@ -33,6 +34,9 @@ const BY_CODE = {
   GOOGLE_LOGIN_NOT_CONFIGURED: 'Đăng nhập bằng Google hiện chưa được bật. Vui lòng dùng email và mật khẩu.',
   RATE_LIMITED: 'Bạn thao tác quá nhanh. Vui lòng chờ khoảng 1 phút rồi thử lại.',
   DATA_STORE_ERROR: 'Máy chủ đang gặp sự cố. Vui lòng thử lại sau ít phút.',
+  STEP_UP_REQUIRED: 'Phiên xác thực bổ sung chưa kích hoạt hoặc đã hết hạn. Vui lòng xác thực OTP để tiếp tục.',
+  RECEIPT_ALREADY_CONFIRMED: 'Tài sản này đã được xác nhận nhận bàn giao trước đó.',
+  GRANT_NOT_ACCESSIBLE: 'Tài sản này chưa đến giai đoạn bàn giao hoặc bạn không có quyền tiếp cận.',
 }
 
 // Một số câu BE trả bằng tiếng Anh → câu tiếng Việt dễ hiểu.

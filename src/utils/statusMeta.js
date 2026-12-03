@@ -18,6 +18,7 @@ export const STATUS_META = Object.freeze({
 
   // Trạng thái phân bổ & quyền tiếp nhận tài sản
   WaitingUnlock: { label: 'Chờ mở khóa', tone: 'neutral' },
+  PendingReceipt: { label: 'Chờ xác nhận nhận', tone: 'warning' },
   Confirmed: { label: 'Đã nhận bàn giao', tone: 'success' },
   Revoked: { label: 'Đã thu hồi', tone: 'neutral' },
 

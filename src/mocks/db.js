@@ -1,8 +1,8 @@
 // "Database" giả cho MSW (test msw/node và khi bật VITE_USE_MOCK=true): người dùng theo hợp đồng BE /api/v1
 // + dữ liệu thông báo mô phỏng. Lưu trong localStorage để giữ trạng thái sau F5. Không dùng cho BE thật.
 const STORAGE_KEY = 'aeterna.mock.db'
-// 3: gộp dữ liệu người dùng /api/v1 (trường id) với thông báo; cũ hơn → seed lại.
-const VERSION = 3
+// 4: bổ sung dữ liệu tài sản bàn giao, tiến trình & xác thực step-up cho Người thụ hưởng; cũ hơn → seed lại.
+const VERSION = 4
 
 // Đúng quy tắc mật khẩu BE: 12–128 ký tự, có chữ và số.
 export const DEMO_PASSWORD = 'Demo-password-2026-vault'
@@ -238,6 +238,331 @@ function seedNotifications() {
   ]
 }
 
+function buildSvgCertificateUrl(title, code) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="840" height="520" viewBox="0 0 840 520">
+  <rect width="840" height="520" fill="#f8fafc"/>
+  <rect x="24" y="24" width="792" height="472" rx="16" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+  <rect x="44" y="44" width="752" height="64" rx="10" fill="#0f172a"/>
+  <text x="72" y="84" fill="#ffffff" font-family="Arial, sans-serif" font-size="22" font-weight="700">CHỨNG NHẬN PHÂN BỔ DI SẢN SỐ • AETERNAVAULT</text>
+  <text x="72" y="156" fill="#475569" font-family="Arial, sans-serif" font-size="16" font-weight="600">MÃ HỒ SƠ: ${code}</text>
+  <text x="72" y="198" fill="#0f172a" font-family="Arial, sans-serif" font-size="24" font-weight="700">${title}</text>
+  <line x1="72" y1="228" x2="768" y2="228" stroke="#e2e8f0" stroke-width="2"/>
+  <text x="72" y="272" fill="#334155" font-family="Arial, sans-serif" font-size="17">Người thụ hưởng chỉ định: Phạm Thụ Hưởng (60%)</text>
+  <text x="72" y="308" fill="#334155" font-family="Arial, sans-serif" font-size="17">Trạng thái pháp lý: Đã thẩm định hợp lệ &amp; mở khóa bàn giao</text>
+  <text x="72" y="344" fill="#334155" font-family="Arial, sans-serif" font-size="17">Cơ chế bảo vệ: Xác thực OTP bước 2 &amp; Nhật ký kiểm toán bất biến</text>
+  <rect x="72" y="388" width="260" height="68" rx="10" fill="#f0fdf4" stroke="#86efac"/>
+  <text x="94" y="428" fill="#15803d" font-family="Arial, sans-serif" font-size="18" font-weight="700">ĐÃ PHÊ DUYỆT BÀN GIAO</text>
+</svg>`
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
+}
+
+function seedBeneficiaryGrants() {
+  return [
+    {
+      id: 'GRT-2026-001',
+      beneficiaryUserId: 4,
+      beneficiaryName: 'Phạm Thụ Hưởng',
+      vaultId: 'VLT-2026-01',
+      vaultName: 'Kho di sản Gia đình Nguyễn',
+      ownerName: 'Nguyễn Minh Khang',
+      executorName: 'Trần Thi Hành',
+      verifierName: 'Lê Thẩm Định',
+      handoverCode: 'HS-2026-003',
+      handoverStatus: 'InProgress',
+      grantStatus: 'PendingReceipt',
+      assetTitle: 'Danh mục Ví lạnh Bitcoin & Khóa khôi phục',
+      assetType: 'Tài sản tiền mã hóa',
+      sharePercentage: 60,
+      summaryNote: 'Tài liệu hướng dẫn truy cập ví lưu trữ lạnh kèm cụm từ khôi phục được chia sẻ theo tỷ lệ 60%.',
+      unlockedAt: hoursAgo(3),
+      receiptCode: 'BN-2026-014',
+      receiptConfirmedAt: null,
+      receiptNote: '',
+      receiptProofHash: null,
+      instructions:
+        '1. Kiểm tra thiết bị phần cứng Ledger Nano X đặt trong két sắt gia đình tại TP.HCM.\n' +
+        '2. Khôi phục ví theo cụm từ bí mật 12 từ được mở khóa sau bước xác thực danh tính OTP.\n' +
+        '3. Sau khi tải tài liệu và đối chiếu xong, truy cập mục Biên nhận để xác nhận hoàn tất bàn giao.',
+      secrets: [
+        {
+          id: 'sec-1',
+          label: 'Mã PIN thiết bị phần cứng',
+          value: '849201',
+          hint: 'Nhập trực tiếp trên thiết bị khi khởi động',
+        },
+        {
+          id: 'sec-2',
+          label: 'Cụm từ khôi phục ví (12 từ chuẩn BIP39)',
+          value: 'amber orbit velvet bridge canyon lunar silent timber harbor crystal meadow echo',
+          hint: 'Không chia sẻ công khai và không chụp ảnh lưu lên đám mây',
+        },
+      ],
+      documents: [
+        {
+          id: 'doc-1',
+          name: 'Huong-dan-mo-vi-va-chuyen-tai-san.txt',
+          mimeType: 'text/plain',
+          size: 1840,
+          uploadedAt: hoursAgo(200),
+          previewText:
+            'BIÊN BẢN HƯỚNG DẪN TIẾP NHẬN TÀI SẢN SỐ\n' +
+            'Chủ sở hữu: Nguyễn Minh Khang\n' +
+            'Người thụ hưởng chỉ định: Phạm Thụ Hưởng (60%)\n\n' +
+            'Quy trình tiếp nhận:\n' +
+            '- Xác nhận đúng mã PIN và cụm từ khôi phục đã bàn giao.\n' +
+            '- Chuyển phần tài sản thuộc quyền thụ hưởng về ví cá nhân an toàn trong vòng 30 ngày.\n' +
+            '- Liên hệ Người thi hành Trần Thi Hành nếu cần hỗ trợ thủ tục chứng thực.',
+        },
+        {
+          id: 'doc-2',
+          name: 'Chung-nhan-phan-bo-di-san-HS-2026-003.svg',
+          mimeType: 'image/svg+xml',
+          size: 2450,
+          uploadedAt: hoursAgo(120),
+          previewUrl: buildSvgCertificateUrl('Danh mục Ví lạnh Bitcoin (60%)', 'HS-2026-003'),
+        },
+      ],
+      timeline: [
+        {
+          stage: 'Activated',
+          title: 'Kích hoạt quy trình bàn giao',
+          at: hoursAgo(48),
+          actor: 'Hệ thống kiểm tra định kỳ',
+          note: 'Chủ sở hữu không phản hồi điểm danh quá thời gian ân hạn; hồ sơ HS-2026-003 được kích hoạt.',
+        },
+        {
+          stage: 'PendingVerification',
+          title: 'Nộp hồ sơ thẩm định pháp lý',
+          at: hoursAgo(36),
+          actor: 'Trần Thi Hành (Người thi hành)',
+          note: 'Đã tải lên trích lục giấy chứng tử và chứng thư ủy quyền để kiểm tra hợp lệ.',
+        },
+        {
+          stage: 'Approved',
+          title: 'Phê duyệt mở khóa kho di sản',
+          at: hoursAgo(28),
+          actor: 'Lê Thẩm Định (Người xác minh pháp lý)',
+          note: 'Tài liệu pháp lý hợp lệ, cấp phép giải mã các phần phân bổ cho người thụ hưởng.',
+        },
+        {
+          stage: 'InProgress',
+          title: 'Đang bàn giao tới người thụ hưởng',
+          at: hoursAgo(3),
+          actor: 'Hệ thống bàn giao bảo mật',
+          note: 'Quyền tiếp nhận BN-2026-014 đã mở khóa và đang chờ người thụ hưởng xác nhận nhận bàn giao.',
+        },
+      ],
+    },
+    {
+      id: 'GRT-2026-002',
+      beneficiaryUserId: 4,
+      beneficiaryName: 'Phạm Thụ Hưởng',
+      vaultId: 'VLT-2026-01',
+      vaultName: 'Kho di sản Gia đình Nguyễn',
+      ownerName: 'Nguyễn Minh Khang',
+      executorName: 'Trần Thi Hành',
+      verifierName: 'Lê Thẩm Định',
+      handoverCode: 'HS-2026-003',
+      handoverStatus: 'InProgress',
+      grantStatus: 'PendingReceipt',
+      assetTitle: 'Hồ sơ Sở hữu Cổ phần & Tài khoản Chứng khoán',
+      assetType: 'Giấy tờ tài chính & hợp đồng',
+      sharePercentage: 100,
+      summaryNote: 'Giấy chứng nhận sở hữu cổ phần ưu đãi và thư ủy quyền tiếp nhận quyền lợi cổ đông.',
+      unlockedAt: hoursAgo(3),
+      receiptCode: 'BN-2026-015',
+      receiptConfirmedAt: null,
+      receiptNote: '',
+      receiptProofHash: null,
+      instructions:
+        '1. Tải bản sao giấy chứng nhận sở hữu cổ phần và văn bản xác nhận của công chứng viên.\n' +
+        '2. Liên hệ bộ phận quan hệ cổ đông theo hướng dẫn đính kèm để cập nhật quyền sở hữu.\n' +
+        '3. Xác nhận đã nhận bàn giao tại mục Biên nhận để hoàn tất hồ sơ HS-2026-003.',
+      secrets: [
+        {
+          id: 'sec-3',
+          label: 'Số tài khoản lưu ký chứng khoán',
+          value: '009C-774920-VN',
+          hint: 'Cung cấp kèm CCCD khi thực hiện chuyển quyền sở hữu',
+        },
+      ],
+      documents: [
+        {
+          id: 'doc-3',
+          name: 'Giay-chung-nhan-co-phan-va-uy-quyen.txt',
+          mimeType: 'text/plain',
+          size: 3260,
+          uploadedAt: hoursAgo(300),
+          previewText:
+            'THƯ ỦY QUYỀN TIẾP NHẬN QUYỀN LỢI CỔ ĐÔNG\n' +
+            'Mã hồ sơ: HS-2026-003\n' +
+            'Người thụ hưởng: Phạm Thụ Hưởng (100%)\n\n' +
+            'Nội dung: Bàn giao toàn bộ hồ sơ xác nhận sở hữu cổ phần ưu đãi và quyền tiếp nhận cổ tức định kỳ theo di chúc số đã được thẩm định.',
+        },
+      ],
+      timeline: [
+        {
+          stage: 'Activated',
+          title: 'Kích hoạt quy trình bàn giao',
+          at: hoursAgo(48),
+          actor: 'Hệ thống kiểm tra định kỳ',
+          note: 'Hồ sơ HS-2026-003 được mở quyền xử lý bàn giao.',
+        },
+        {
+          stage: 'PendingVerification',
+          title: 'Nộp hồ sơ thẩm định pháp lý',
+          at: hoursAgo(36),
+          actor: 'Trần Thi Hành (Người thi hành)',
+          note: 'Hoàn tất bổ sung văn bản công chứng di chúc.',
+        },
+        {
+          stage: 'Approved',
+          title: 'Phê duyệt mở khóa kho di sản',
+          at: hoursAgo(28),
+          actor: 'Lê Thẩm Định (Người xác minh pháp lý)',
+          note: 'Đã ký xác nhận điện tử cho phép bàn giao tài sản tài chính.',
+        },
+        {
+          stage: 'InProgress',
+          title: 'Đang bàn giao tới người thụ hưởng',
+          at: hoursAgo(3),
+          actor: 'Hệ thống bàn giao bảo mật',
+          note: 'Đang chờ người thụ hưởng xác nhận nhận bàn giao biên nhận BN-2026-015.',
+        },
+      ],
+    },
+    {
+      id: 'GRT-2025-072',
+      beneficiaryUserId: 4,
+      beneficiaryName: 'Phạm Thụ Hưởng',
+      vaultId: 'VLT-2025-09',
+      vaultName: 'Kho Tài liệu Lưu trữ Đám mây',
+      ownerName: 'Nguyễn Văn An',
+      executorName: 'Trần Thi Hành',
+      verifierName: 'Lê Thẩm Định',
+      handoverCode: 'HS-2025-072',
+      handoverStatus: 'Completed',
+      grantStatus: 'Confirmed',
+      assetTitle: 'Tài khoản Lưu trữ Gia phả & Ảnh Gia đình',
+      assetType: 'Kho lưu trữ đám mây',
+      sharePercentage: 100,
+      summaryNote: 'Tài khoản quản trị album ảnh kỷ niệm gia đình 2005–2025 và bản số hóa gia phả dòng họ.',
+      unlockedAt: hoursAgo(240),
+      receiptCode: 'BN-2025-072',
+      receiptConfirmedAt: hoursAgo(140),
+      receiptNote: 'Đã đăng nhập thành công, đổi mật khẩu quản trị và sao lưu toàn bộ dữ liệu gia phả.',
+      receiptProofHash: 'sha256:9f4e2a18c3b77d09a64f12e0b4439d8811c0f7e5b28e41103d8b41c2e77a19a2',
+      instructions:
+        'Đăng nhập tài khoản lưu trữ bằng khóa khôi phục dự phòng và sao chép toàn bộ thư mục ảnh sang ổ cứng gia đình.',
+      secrets: [
+        {
+          id: 'sec-4',
+          label: 'Email quản trị lưu trữ đám mây',
+          value: 'family-archive@aeterna-vault.vn',
+          hint: 'Tài khoản đã hoàn tất chuyển giao quyền sở hữu',
+        },
+      ],
+      documents: [
+        {
+          id: 'doc-4',
+          name: 'Danh-muc-thu-muc-gia-pha.txt',
+          mimeType: 'text/plain',
+          size: 1290,
+          uploadedAt: hoursAgo(260),
+          previewText:
+            'DANH MỤC TÀI LIỆU GIA PHẢ\n' +
+            '1. Album anh ky niem gia dinh 2005-2025\n' +
+            '2. Gia pha dong ho Nguyen (ban so hoa PDF)\n' +
+            '3. Video le mung tho 2024',
+        },
+      ],
+      timeline: [
+        {
+          stage: 'Activated',
+          title: 'Kích hoạt quy trình bàn giao',
+          at: hoursAgo(290),
+          actor: 'Hệ thống kiểm tra định kỳ',
+          note: 'Kích hoạt bàn giao hồ sơ HS-2025-072.',
+        },
+        {
+          stage: 'PendingVerification',
+          title: 'Thẩm định hồ sơ pháp lý',
+          at: hoursAgo(265),
+          actor: 'Trần Thi Hành (Người thi hành)',
+          note: 'Nộp đầy đủ chứng từ xác minh.',
+        },
+        {
+          stage: 'Approved',
+          title: 'Phê duyệt mở khóa kho di sản',
+          at: hoursAgo(250),
+          actor: 'Lê Thẩm Định (Người xác minh pháp lý)',
+          note: 'Phê duyệt mở khóa tài khoản lưu trữ đám mây.',
+        },
+        {
+          stage: 'Completed',
+          title: 'Hoàn tất bàn giao & lưu trữ biên nhận',
+          at: hoursAgo(140),
+          actor: 'Phạm Thụ Hưởng (Người thụ hưởng)',
+          note: 'Người thụ hưởng đã xác nhận nhận bàn giao BN-2025-072; hồ sơ được đóng sổ.',
+        },
+      ],
+    },
+    // Bản ghi thuộc chủ sở hữu/hồ sơ chưa mở khóa hoặc người thụ hưởng khác (dùng kiểm tra quy tắc bảo mật BR-24).
+    {
+      id: 'GRT-LOCKED-888',
+      beneficiaryUserId: 4,
+      beneficiaryName: 'Phạm Thụ Hưởng',
+      vaultId: 'VLT-2026-08',
+      vaultName: 'Kho Dự phòng Chờ thẩm định',
+      ownerName: 'Nguyễn Minh Khang',
+      executorName: 'Trần Thi Hành',
+      verifierName: 'Lê Thẩm Định',
+      handoverCode: 'HS-2026-009',
+      handoverStatus: 'PendingVerification',
+      grantStatus: 'WaitingUnlock',
+      assetTitle: 'Kho lưu trữ dự phòng chưa phê duyệt',
+      assetType: 'Tài liệu bảo mật',
+      sharePercentage: 50,
+      summaryNote: 'Đang chờ thẩm định pháp lý.',
+      unlockedAt: null,
+      receiptCode: 'BN-2026-099',
+      receiptConfirmedAt: null,
+      receiptNote: '',
+      receiptProofHash: null,
+      instructions: '',
+      secrets: [],
+      documents: [],
+      timeline: [],
+    },
+    {
+      id: 'GRT-OTHER-999',
+      beneficiaryUserId: 999,
+      beneficiaryName: 'Người Thụ Hưởng Khác',
+      vaultId: 'VLT-OTHER-01',
+      vaultName: 'Kho riêng tư khác',
+      ownerName: 'Chủ Kho Khác',
+      executorName: 'Trần Thi Hành',
+      verifierName: 'Lê Thẩm Định',
+      handoverCode: 'HS-OTHER-999',
+      handoverStatus: 'InProgress',
+      grantStatus: 'PendingReceipt',
+      assetTitle: 'Tài sản của người thụ hưởng khác',
+      assetType: 'Tài liệu bảo mật',
+      sharePercentage: 100,
+      summaryNote: 'Không thuộc người dùng hiện tại.',
+      unlockedAt: hoursAgo(5),
+      receiptCode: 'BN-OTHER-999',
+      receiptConfirmedAt: null,
+      receiptNote: '',
+      receiptProofHash: null,
+      instructions: 'Bảo mật riêng tư.',
+      secrets: [{ id: 'sec-other', label: 'Bí mật riêng', value: 'TOP-SECRET-OTHER', hint: '' }],
+      documents: [],
+      timeline: [],
+    },
+  ]
+}
+
 function seed() {
   const base = { password: DEMO_PASSWORD, status: 'Active', emailVerified: true, twoFactorMethod: null }
   return {
@@ -253,6 +578,11 @@ function seed() {
       { ...base, id: 99, fullName: 'Tài Khoản Khóa', email: 'locked@example.com', roles: ['Owner'], status: 'Locked' },
     ],
     notifications: seedNotifications(),
+    beneficiaryGrants: seedBeneficiaryGrants(),
+    // userId -> { challengeId, expiresAt }
+    stepUpChallenges: {},
+    // userId -> { verifiedAt, expiresAt } (hiệu lực 15 phút theo BR-25)
+    stepUpSessions: {},
     // token → userId
     accessTokens: {},
     refreshTokens: {},

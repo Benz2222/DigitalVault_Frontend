@@ -7,6 +7,10 @@ import LoginPage from './pages/auth/LoginPage'
 import RegisterPage from './pages/auth/RegisterPage'
 import NotificationsPage from './pages/common/NotificationsPage'
 import PlaceholderPage from './pages/common/PlaceholderPage'
+import BeneficiaryAssetDetailPage from './pages/beneficiary/BeneficiaryAssetDetailPage'
+import BeneficiaryAssetsPage from './pages/beneficiary/BeneficiaryAssetsPage'
+import BeneficiaryReceiptsPage from './pages/beneficiary/BeneficiaryReceiptsPage'
+import BeneficiaryStatusPage from './pages/beneficiary/BeneficiaryStatusPage'
 import { ROLE_INFO } from './utils/roleRoutes'
 
 // Trang thật gắn theo mục menu của từng vai trò.
@@ -21,6 +25,9 @@ const PAGES = {
     notifications: <NotificationsPage role="LegalVerifier" />,
   },
   Beneficiary: {
+    assets: <BeneficiaryAssetsPage />,
+    status: <BeneficiaryStatusPage />,
+    receipts: <BeneficiaryReceiptsPage />,
     notifications: <NotificationsPage role="Beneficiary" />,
   },
   Admin: {
@@ -29,7 +36,9 @@ const PAGES = {
 }
 
 // Đường dẫn chi tiết mở rộng theo từng vai trò (vd: assets/:grantId).
-const EXTRA_ROUTES = {}
+const EXTRA_ROUTES = {
+  Beneficiary: [{ path: 'assets/:grantId', element: <BeneficiaryAssetDetailPage /> }],
+}
 
 export default function App() {
   return (
