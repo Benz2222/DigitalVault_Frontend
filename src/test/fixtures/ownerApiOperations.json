@@ -1,0 +1,129 @@
+{
+  "description": "Operation allowlist for Owner adapter contract tests; no API payloads or unrelated Swagger schemas.",
+  "source": "Public OpenAPI /swagger/v1/swagger.json, reviewed 2026-12-03",
+  "paths": {
+    "/api/v1/vaults/{vaultId}/allocations": {
+      "get": true
+    },
+    "/api/v1/vaults/{vaultId}/allocations/{allocationId}": {
+      "put": true,
+      "delete": true
+    },
+    "/api/v1/vaults/{vaultId}/beneficiary-allocations": {
+      "post": true
+    },
+    "/api/v1/vaults/{vaultId}/assets": {
+      "get": true,
+      "post": true
+    },
+    "/api/v1/vaults/{vaultId}/assets/{assetId}": {
+      "get": true,
+      "put": true,
+      "delete": true
+    },
+    "/api/v1/vaults/{vaultId}/assets/{assetId}/handover-instructions": {
+      "put": true
+    },
+    "/api/v1/vaults/{vaultId}/assets/{assetId}/secret": {
+      "get": true
+    },
+    "/api/v1/vaults/{vaultId}/assets/{assetId}/allocations": {
+      "post": true
+    },
+    "/api/v1/vaults/{vaultId}/assets/{assetId}/documents": {
+      "post": true,
+      "get": true
+    },
+    "/api/v1/vaults/{vaultId}/assets/{assetId}/documents/{documentId}/content": {
+      "get": true
+    },
+    "/api/v1/vaults/{vaultId}/assets/{assetId}/documents/{documentId}": {
+      "delete": true
+    },
+    "/api/v1/handover-cases/{caseId}/timeline": {
+      "get": true
+    },
+    "/api/v1/me": {
+      "get": true,
+      "put": true
+    },
+    "/api/v1/me/password": {
+      "put": true,
+      "post": true
+    },
+    "/api/v1/me/password/request-code": {
+      "post": true
+    },
+    "/api/v1/me/2fa": {
+      "get": true
+    },
+    "/api/v1/me/2fa/totp/setup": {
+      "post": true
+    },
+    "/api/v1/me/2fa/totp/enable": {
+      "post": true
+    },
+    "/api/v1/me/2fa/email/setup": {
+      "post": true
+    },
+    "/api/v1/me/2fa/email/enable": {
+      "post": true
+    },
+    "/api/v1/me/2fa/disable/request-code": {
+      "post": true
+    },
+    "/api/v1/me/2fa/disable": {
+      "post": true
+    },
+    "/api/v1/me/sessions": {
+      "get": true
+    },
+    "/api/v1/me/sessions/{sessionId}": {
+      "delete": true
+    },
+    "/api/v1/me/activity": {
+      "get": true
+    },
+    "/api/v1/owner/proof-of-life": {
+      "get": true
+    },
+    "/api/v1/owner/proof-of-life/confirm": {
+      "post": true
+    },
+    "/api/v1/owner/proof-of-life/settings": {
+      "put": true
+    },
+    "/api/v1/owner/vaults/{vaultId}/access-log": {
+      "get": true
+    },
+    "/api/v1/owner/handover-cases": {
+      "get": true
+    },
+    "/api/v1/owner/executors/eligible": {
+      "get": true
+    },
+    "/api/v1/owner/step-up/request": {
+      "post": true
+    },
+    "/api/v1/owner/handover-cases/{caseId}/halt": {
+      "post": true
+    },
+    "/api/v1/vaults": {
+      "get": true,
+      "post": true
+    },
+    "/api/v1/vaults/{vaultId}": {
+      "get": true,
+      "put": true,
+      "delete": true
+    },
+    "/api/v1/vaults/{vaultId}/handover-instructions": {
+      "put": true
+    },
+    "/api/v1/vaults/{vaultId}/executor": {
+      "get": true,
+      "put": true,
+      "delete": true
+    }
+  }
+}
