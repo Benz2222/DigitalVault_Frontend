@@ -7,6 +7,7 @@ const DEFAULT_BY_STATUS = {
   404: 'Không tìm thấy dữ liệu yêu cầu.',
   409: 'Dữ liệu đã thay đổi hoặc bị trùng. Vui lòng tải lại và thử lại.',
   413: 'Tệp tải lên quá lớn.',
+  422: 'Dữ liệu chưa đáp ứng điều kiện nghiệp vụ.',
   428: 'Cần xác thực bổ sung trước khi tiếp tục.',
   429: 'Bạn thao tác quá nhanh. Vui lòng chờ khoảng 1 phút rồi thử lại.',
   503: 'Dịch vụ tạm thời không khả dụng. Vui lòng thử lại sau.',
@@ -20,6 +21,10 @@ const KNOWN_MESSAGES = [
   [/(code|otp|challenge).*expired|expired.*(code|otp|challenge)/i, 'Mã xác thực đã hết hạn. Vui lòng gửi lại mã.'],
   [/locked/i, 'Tài khoản đã bị khóa. Vui lòng liên hệ quản trị viên.'],
   [/disabled/i, 'Tài khoản đã bị vô hiệu hóa.'],
+  [/CANNOT_BE_OWN_BENEFICIARY/i, 'Bạn không thể tự chỉ định chính mình làm người thụ hưởng.'],
+  [/ALLOCATION_EXCEEDS_LIMIT/i, 'Tổng tỷ lệ phân bổ cho tài sản này không được vượt quá 100%.'],
+  [/BENEFICIARY_NOT_FOUND|USER_NOT_FOUND/i, 'Email này chưa có tài khoản hoạt động trên hệ thống.'],
+  [/STEP_UP_REQUIRED/i, 'Vui lòng xác thực mã OTP để tiếp tục.'],
 ]
 
 function hasVietnamese(text) {

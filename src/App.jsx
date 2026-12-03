@@ -7,11 +7,13 @@ import LoginPage from './pages/auth/LoginPage'
 import RegisterPage from './pages/auth/RegisterPage'
 import NotificationsPage from './pages/common/NotificationsPage'
 import PlaceholderPage from './pages/common/PlaceholderPage'
+import OwnerBeneficiariesPage from './pages/owner/OwnerBeneficiariesPage'
 import { ROLE_INFO } from './utils/roleRoutes'
 
 // Trang thật gắn theo mục menu của từng vai trò.
 const PAGES = {
   Owner: {
+    beneficiaries: <OwnerBeneficiariesPage />,
     notifications: <NotificationsPage role="Owner" />,
   },
   Executor: {

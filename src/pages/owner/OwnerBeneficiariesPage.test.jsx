@@ -1,0 +1,115 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it } from 'vitest'
+import { db } from '../../mocks/db'
+import { renderApp } from '../../test/renderApp'
+
+const PASSWORD = 'Owner@123456'
+
+async function loginAsOwner(user) {
+  const banner = await screen.findByRole('banner')
+  await user.click(within(banner).getByRole('link', { name: 'Đăng nhập' }))
+  const form = await screen.findByRole('form', { name: 'Đăng nhập' })
+  await user.type(within(form).getByLabelText('Email'), 'multi@example.com')
+  await user.type(within(form).getByLabelText('Mật khẩu'), PASSWORD)
+  await user.click(within(form).getByRole('button', { name: 'Đăng nhập' }))
+  await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/executor/orders'))
+  await user.selectOptions(screen.getByLabelText('Bạn đang dùng với vai trò'), 'Owner')
+  await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/owner/assets'))
+  await user.click(screen.getByRole('link', { name: 'Người thụ hưởng' }))
+  await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/owner/beneficiaries'))
+}
+
+describe('Quản lý người thụ hưởng & phân bổ tài sản (Owner)', () => {
+  it('hiển thị kho đang quản lý, tiến độ phân bổ từng tài sản và đổi kho mượt mà', async () => {
+    const user = userEvent.setup()
+    renderApp('/')
+    await loginAsOwner(user)
+
+    expect(await screen.findByText('Tài khoản tiết kiệm Vietcombank Priority')).toBeInTheDocument()
+    expect(screen.getByText('60% / 100%')).toBeInTheDocument()
+    expect(screen.getByText('100% / 100%')).toBeInTheDocument()
+
+    // Đổi sang kho thứ hai
+    const vaultSelect = screen.getByLabelText('Kho đang quản lý')
+    await user.selectOptions(vaultSelect, 'vault-mul-2')
+
+    expect(await screen.findByText('Tài khoản Google Workspace & Tên miền')).toBeInTheDocument()
+    expect(screen.getByText('Tài khoản GitHub Organization & Chứng chỉ')).toBeInTheDocument()
+  })
+
+  it('chặn tự thụ hưởng (BR-10), từ chối email chưa hợp lệ và kiểm tra giới hạn 100% (BR-09)', async () => {
+    const user = userEvent.setup()
+    renderApp('/')
+    await loginAsOwner(user)
+
+    expect(await screen.findByText('Tài khoản tiết kiệm Vietcombank Priority')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Phân bổ tài sản' }))
+    const dialog = await screen.findByRole('dialog')
+
+    // 1. Tự chỉ định chính email của mình
+    await user.type(within(dialog).getByLabelText(/Email người thụ hưởng/i), 'multi@example.com')
+    await user.type(within(dialog).getByLabelText(/Tỷ lệ phân bổ/i), '20')
+    await user.click(within(dialog).getByRole('button', { name: 'Lưu phân bổ' }))
+    expect(await within(dialog).findByText('Bạn không thể tự chỉ định chính mình làm người thụ hưởng.')).toBeInTheDocument()
+
+    // 2. Nhập quá phần còn lại (Vietcombank Priority chỉ còn 40%)
+    const emailInput = within(dialog).getByLabelText(/Email người thụ hưởng/i)
+    const pctInput = within(dialog).getByLabelText(/Tỷ lệ phân bổ/i)
+    await user.clear(emailInput)
+    await user.type(emailInput, 'minhanh@example.com')
+    await user.clear(pctInput)
+    await user.type(pctInput, '50')
+    await user.click(within(dialog).getByRole('button', { name: 'Lưu phân bổ' }))
+    expect(await within(dialog).findByText('Tài sản này chỉ còn 40% chưa phân bổ.')).toBeInTheDocument()
+
+    // 3. Tài khoản bị khóa / chưa tồn tại bị BE mô phỏng từ chối 422
+    await user.clear(emailInput)
+    await user.type(emailInput, 'locked@example.com')
+    await user.clear(pctInput)
+    await user.type(pctInput, '40')
+    await user.click(within(dialog).getByRole('button', { name: 'Lưu phân bổ' }))
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Email này chưa có tài khoản hoạt động trên hệ thống.')
+
+    // 4. Phân bổ 40% hợp lệ cho minhanh@example.com → đạt 100% và tự gán thêm role Beneficiary
+    await user.clear(emailInput)
+    await user.type(emailInput, 'minhanh@example.com')
+    await user.click(within(dialog).getByRole('button', { name: 'Lưu phân bổ' }))
+
+    expect(await screen.findByText(/Đã phân bổ 40% tài sản cho minhanh@example.com/)).toBeInTheDocument()
+    expect((await screen.findAllByText('Nguyễn Minh Anh')).length).toBeGreaterThan(0)
+    const targetUser = db().users.find((u) => u.email === 'minhanh@example.com')
+    expect(targetUser.roles).toContain('Beneficiary')
+  })
+
+  it('hỗ trợ phân bổ cả kho và gỡ người thụ hưởng khỏi kho (BENOWN-02)', async () => {
+    const user = userEvent.setup()
+    renderApp('/')
+    await loginAsOwner(user)
+
+    expect(await screen.findByText('Tài khoản tiết kiệm Vietcombank Priority')).toBeInTheDocument()
+
+    // Phân bổ cả kho 25% cho minhanh@example.com
+    await user.click(screen.getByRole('button', { name: 'Phân bổ tài sản' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Áp dụng cả kho' }))
+    await user.type(within(dialog).getByLabelText(/Email người thụ hưởng/i), 'minhanh@example.com')
+    await user.click(within(dialog).getByRole('button', { name: '25%' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Lưu phân bổ' }))
+
+    expect(await screen.findByText(/Đã phân bổ 25% cho 2 tài sản đủ tỷ lệ trống/)).toBeInTheDocument()
+
+    // Chuyển sang tab Danh sách người thụ hưởng và gỡ Phạm Thụ Hưởng
+    await user.click(screen.getByRole('tab', { name: /Danh sách người thụ hưởng/i }))
+    const row = (await screen.findByText('beneficiary@example.com')).closest('tr')
+    await user.click(within(row).getByRole('button', { name: 'Gỡ khỏi kho' }))
+
+    const confirmDialog = await screen.findByRole('dialog')
+    await user.click(within(confirmDialog).getByRole('button', { name: 'Gỡ khỏi kho' }))
+
+    expect(await screen.findByText(/Đã gỡ Phạm Thụ Hưởng khỏi kho/)).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Lịch sử phân bổ đã thu hồi' })).toBeInTheDocument()
+    expect(screen.getAllByText('Đã thu hồi').length).toBeGreaterThan(0)
+  })
+})

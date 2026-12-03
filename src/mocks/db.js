@@ -1,6 +1,6 @@
 // "Database" giả cho môi trường mô phỏng cục bộ. Lưu trong localStorage để giữ trạng thái sau F5.
 const STORAGE_KEY = 'aeterna.mock.db'
-const VERSION = 2
+const VERSION = 3
 
 export const DEMO_PASSWORD = 'Owner@123456'
 export const DEMO_OTP = '123456'
@@ -233,11 +233,135 @@ function seedNotifications() {
   ]
 }
 
+function buildVaultPair(ownerId, suffix) {
+  const v1 = `vault-${suffix}-1`
+  const v2 = `vault-${suffix}-2`
+  return {
+    vaults: [
+      {
+        vaultId: v1,
+        ownerId,
+        name: 'Kho di sản gia đình',
+        status: 'Active',
+        description: 'Tài khoản tài chính, ví lưu trữ lạnh và hồ sơ giấy tờ pháp lý gia đình.',
+        createdAt: hoursAgo(720),
+      },
+      {
+        vaultId: v2,
+        ownerId,
+        name: 'Kho tài sản công việc',
+        status: 'Draft',
+        description: 'Tên miền, hạ tầng máy chủ và kho mã nguồn doanh nghiệp.',
+        createdAt: hoursAgo(240),
+      },
+    ],
+    assets: [
+      {
+        assetId: `asset-${suffix}-101`,
+        vaultId: v1,
+        name: 'Tài khoản tiết kiệm Vietcombank Priority',
+        category: 'Tài khoản tài chính',
+        status: 'Active',
+        updatedAt: hoursAgo(12),
+      },
+      {
+        assetId: `asset-${suffix}-102`,
+        vaultId: v1,
+        name: 'Ví lưu trữ lạnh Ledger Nano X',
+        category: 'Ví tiền mã hóa',
+        status: 'Active',
+        updatedAt: hoursAgo(24),
+      },
+      {
+        assetId: `asset-${suffix}-103`,
+        vaultId: v1,
+        name: 'Kho tài liệu pháp lý & Hồ sơ bất động sản',
+        category: 'Tài liệu quan trọng',
+        status: 'Active',
+        updatedAt: hoursAgo(48),
+      },
+      {
+        assetId: `asset-${suffix}-201`,
+        vaultId: v2,
+        name: 'Tài khoản Google Workspace & Tên miền',
+        category: 'Tài sản số doanh nghiệp',
+        status: 'Active',
+        updatedAt: hoursAgo(36),
+      },
+      {
+        assetId: `asset-${suffix}-202`,
+        vaultId: v2,
+        name: 'Tài khoản GitHub Organization & Chứng chỉ',
+        category: 'Tài sản số doanh nghiệp',
+        status: 'Active',
+        updatedAt: hoursAgo(72),
+      },
+    ],
+    allocations: [
+      {
+        allocationId: `alloc-${suffix}-1`,
+        vaultId: v1,
+        assetId: `asset-${suffix}-101`,
+        beneficiaryId: 4,
+        percentage: 60,
+        note: 'Phần thừa kế ưu tiên theo di nguyện.',
+        status: 'Active',
+        createdAt: hoursAgo(360),
+        revokedAt: null,
+      },
+      {
+        allocationId: `alloc-${suffix}-2`,
+        vaultId: v1,
+        assetId: `asset-${suffix}-102`,
+        beneficiaryId: 4,
+        percentage: 60,
+        note: 'Phân bổ chính.',
+        status: 'Active',
+        createdAt: hoursAgo(350),
+        revokedAt: null,
+      },
+      {
+        allocationId: `alloc-${suffix}-3`,
+        vaultId: v1,
+        assetId: `asset-${suffix}-102`,
+        beneficiaryId: 2,
+        percentage: 40,
+        note: 'Quản lý hỗ trợ thanh khoản.',
+        status: 'Active',
+        createdAt: hoursAgo(340),
+        revokedAt: null,
+      },
+      {
+        allocationId: `alloc-${suffix}-4`,
+        vaultId: v2,
+        assetId: `asset-${suffix}-201`,
+        beneficiaryId: 3,
+        percentage: 50,
+        note: 'Bàn giao quyền duy trì tên miền.',
+        status: 'Active',
+        createdAt: hoursAgo(120),
+        revokedAt: null,
+      },
+    ],
+  }
+}
+
+function seedVaultData() {
+  const ownerPrimary = buildVaultPair(1, 'own')
+  const ownerMulti = buildVaultPair(6, 'mul')
+  return {
+    vaults: [...ownerPrimary.vaults, ...ownerMulti.vaults],
+    assets: [...ownerPrimary.assets, ...ownerMulti.assets],
+    allocations: [...ownerPrimary.allocations, ...ownerMulti.allocations],
+  }
+}
+
 function seed() {
   const base = { password: DEMO_PASSWORD, status: 'Active', phone: null, identityNumber: null, twoFactorEnabled: false }
+  const vaultData = seedVaultData()
   return {
     version: VERSION,
-    nextUserId: 7,
+    nextUserId: 8,
     users: [
       { ...base, userId: 1, fullName: 'Nguyễn Văn Chủ', email: 'owner@example.com', roles: ['Owner'], twoFactorEnabled: true },
       { ...base, userId: 2, fullName: 'Trần Thi Hành', email: 'executor@example.com', roles: ['Executor'] },
@@ -245,9 +369,13 @@ function seed() {
       { ...base, userId: 4, fullName: 'Phạm Thụ Hưởng', email: 'beneficiary@example.com', roles: ['Beneficiary'] },
       { ...base, userId: 5, fullName: 'Quản Trị Viên', email: 'admin@example.com', roles: ['Admin'] },
       { ...base, userId: 6, fullName: 'Đa Vai Trò', email: 'multi@example.com', roles: ['Owner', 'Executor'] },
+      { ...base, userId: 7, fullName: 'Nguyễn Minh Anh', email: 'minhanh@example.com', roles: ['Owner'] },
       { ...base, userId: 99, fullName: 'Tài Khoản Khóa', email: 'locked@example.com', roles: ['Owner'], status: 'Locked' },
     ],
     notifications: seedNotifications(),
+    vaults: vaultData.vaults,
+    assets: vaultData.assets,
+    allocations: vaultData.allocations,
     // token → userId
     accessTokens: {},
     refreshTokens: {},
