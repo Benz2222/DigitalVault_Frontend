@@ -1,0 +1,44 @@
+# Kiểm tra tự động cho mỗi Pull Request vào main và mỗi lần main thay đổi.
+# Deploy (CD) do Vercel tự làm khi main thay đổi, không nằm ở đây.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+# Có commit mới đẩy vào cùng PR/nhánh → huỷ lượt chạy cũ cho đỡ tốn thời gian.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: Lint, test, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Lấy code
+        uses: actions/checkout@v4
+
+      - name: Cài Node 22 (Vite 8 cần Node >= 20.19)
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Cài thư viện theo package-lock.json
+        run: npm ci
+
+      - name: ESLint
+        run: npm run lint
+
+      - name: Vitest (dùng mock msw/node, không gọi BE thật)
+        run: npm test
+
+      - name: Build
+        run: npm run build
