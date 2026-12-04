@@ -9,6 +9,8 @@ export const STATUS_META = Object.freeze({
   PendingVerification: { label: 'Chờ thẩm định', tone: 'warning' },
   AdditionalInfoRequired: { label: 'Yêu cầu bổ sung', tone: 'warning' },
   Approved: { label: 'Đã phê duyệt', tone: 'success' },
+  UnderHandover: { label: 'Đang bàn giao', tone: 'info' },
+  Released: { label: 'Đã mở bàn giao', tone: 'success' },
   InProgress: { label: 'Đang bàn giao', tone: 'info' },
   Received: { label: 'Đã nhận bàn giao', tone: 'success' },
   Completed: { label: 'Hoàn tất', tone: 'success' },
