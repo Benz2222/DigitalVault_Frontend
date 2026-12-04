@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Pencil, Plus, RotateCcw, Search, UserCheck, UserMinus, Users, X } from 'lucide-react'
 import {
   allocateAsset,
@@ -15,6 +16,7 @@ import DataTable from '../../components/common/DataTable'
 import PageHeader from '../../components/common/PageHeader'
 import StatusBadge from '../../components/common/StatusBadge'
 import TextField from '../../components/common/TextField'
+import { useOwner } from '../../contexts/ownerContext'
 import { useAuth } from '../../hooks/useAuth'
 import { translateApiError } from '../../utils/apiErrors'
 import { formatDateTime } from '../../utils/formatters'
@@ -28,18 +30,41 @@ function normalizeText(value) {
     .trim()
 }
 
+function normalizeAlloc(alloc) {
+  const pct = alloc.percentage != null ? Number(alloc.percentage) : (Number(alloc.points) || 0) / 100
+  return {
+    ...alloc,
+    allocationId: alloc.allocationId ?? alloc.id,
+    beneficiaryId: alloc.beneficiaryId ?? alloc.userId,
+    beneficiaryName: alloc.beneficiaryName ?? alloc.fullName ?? 'Người thụ hưởng',
+    beneficiaryEmail: alloc.beneficiaryEmail ?? alloc.email ?? null,
+    percentage: Math.round(pct * 100) / 100,
+  }
+}
+
 export default function OwnerBeneficiariesPage() {
   const { user } = useAuth()
+  const ownerCtx = useOwner()
+  const hasWorkspace = Boolean(ownerCtx)
 
   const [vaults, setVaults] = useState([])
-  const [selectedVaultId, setSelectedVaultId] = useState('')
-  const [vaultsLoading, setVaultsLoading] = useState(true)
+  const [localVaultId, setLocalVaultId] = useState('')
+  const [vaultsLoading, setVaultsLoading] = useState(!hasWorkspace)
   const [vaultsError, setVaultsError] = useState('')
   const [vaultReloadTick, setVaultReloadTick] = useState(0)
 
+  const workspaceVaultItems = ownerCtx?.vaults?.data?.items
+  const workspaceVault = ownerCtx?.vault
+
+  const effectiveVaults = useMemo(
+    () => (hasWorkspace ? (workspaceVaultItems || []) : vaults),
+    [hasWorkspace, workspaceVaultItems, vaults],
+  )
+  const selectedVaultId = hasWorkspace ? String(ownerCtx?.vaultId ?? '') : localVaultId
+
   const [assets, setAssets] = useState([])
   const [revokedHistory, setRevokedHistory] = useState([])
-  const [detailLoading, setDetailLoading] = useState(false)
+  const [detailLoading, setDetailLoading] = useState(true)
   const [detailError, setDetailError] = useState('')
   const [detailReloadTick, setDetailReloadTick] = useState(0)
 
@@ -73,13 +98,14 @@ export default function OwnerBeneficiariesPage() {
   const [confirmError, setConfirmError] = useState('')
 
   useEffect(() => {
+    if (hasWorkspace) return undefined
     let cancelled = false
     getOwnerVaults({ page: 1, pageSize: 50 })
       .then((res) => {
         if (cancelled) return
         const list = res?.items || []
         setVaults(list)
-        setSelectedVaultId((prev) => (prev && list.some((v) => String(v.id) === String(prev)) ? prev : String(list[0]?.id ?? '')))
+        setLocalVaultId((prev) => (prev && list.some((v) => String(v.id) === String(prev)) ? prev : String(list[0]?.id ?? '')))
         setVaultsError('')
       })
       .catch((err) => {
@@ -92,7 +118,7 @@ export default function OwnerBeneficiariesPage() {
     return () => {
       cancelled = true
     }
-  }, [vaultReloadTick])
+  }, [hasWorkspace, vaultReloadTick])
 
   useEffect(() => {
     if (!selectedVaultId) return undefined
@@ -105,8 +131,8 @@ export default function OwnerBeneficiariesPage() {
           return {
             ...a,
             totalPercentage: total,
-            remainingPercentage: Math.max(0, 100 - total),
-            allocations: a.allocations || [],
+            remainingPercentage: Math.max(0, Math.round((100 - total) * 100) / 100),
+            allocations: (a.allocations || []).map(normalizeAlloc),
           }
         })
         setAssets(normalized)
@@ -125,8 +151,8 @@ export default function OwnerBeneficiariesPage() {
   }, [selectedVaultId, detailReloadTick])
 
   const selectedVault = useMemo(
-    () => vaults.find((v) => String(v.id) === String(selectedVaultId)) || null,
-    [vaults, selectedVaultId],
+    () => (hasWorkspace && workspaceVault ? workspaceVault : effectiveVaults.find((v) => String(v.id) === String(selectedVaultId)) || null),
+    [hasWorkspace, workspaceVault, effectiveVaults, selectedVaultId],
   )
   const canEditVault = !selectedVault || selectedVault.status === 'Draft' || selectedVault.status === 'Active'
 
@@ -135,7 +161,7 @@ export default function OwnerBeneficiariesPage() {
     const map = new Map()
     for (const asset of assets) {
       for (const alloc of asset.allocations) {
-        const key = alloc.beneficiaryEmail || String(alloc.beneficiaryId)
+        const key = alloc.beneficiaryEmail || `user-${alloc.beneficiaryId}`
         if (!map.has(key)) {
           map.set(key, {
             beneficiaryId: alloc.beneficiaryId,
@@ -157,7 +183,7 @@ export default function OwnerBeneficiariesPage() {
 
   const refreshAll = () => {
     setDetailLoading(true)
-    setVaultReloadTick((t) => t + 1)
+    if (!hasWorkspace) setVaultReloadTick((t) => t + 1)
     setDetailReloadTick((t) => t + 1)
   }
 
@@ -166,7 +192,7 @@ export default function OwnerBeneficiariesPage() {
     setDetailError('')
     setSuccessNotice('')
     setRevokedHistory([])
-    setSelectedVaultId(e.target.value)
+    setLocalVaultId(e.target.value)
   }
 
   const openAllocModal = ({ scope = 'asset', assetId = '', email = '' } = {}) => {
@@ -237,7 +263,8 @@ export default function OwnerBeneficiariesPage() {
           email: cleanEmail,
           percentage: pct,
         })
-        const appliedCount = Array.isArray(created) ? created.length : 0
+        const createdList = Array.isArray(created) ? created : (created?.items || [])
+        const appliedCount = createdList.length
         setSuccessNotice(
           appliedCount > 0
             ? `Đã phân bổ ${pct}% cho ${appliedCount} tài sản khả dụng trong kho.`
@@ -248,6 +275,7 @@ export default function OwnerBeneficiariesPage() {
       refreshAll()
     } catch (err) {
       setAllocServerError(translateApiError(err))
+      if (err?.status === 409) refreshAll()
     } finally {
       setAllocSubmitting(false)
     }
@@ -280,6 +308,7 @@ export default function OwnerBeneficiariesPage() {
       refreshAll()
     } catch (err) {
       setEditServerError(translateApiError(err))
+      if (err?.status === 409) refreshAll()
     } finally {
       setEditSubmitting(false)
     }
@@ -382,7 +411,7 @@ export default function OwnerBeneficiariesPage() {
       render: (row) => (
         <div>
           <div className="fw-semibold">{row.fullName}</div>
-          <div className="fs-13 av-muted">{row.email}</div>
+          <div className="fs-13 av-muted">{row.email || 'Chưa nhận email'}</div>
         </div>
       ),
     },
@@ -443,7 +472,7 @@ export default function OwnerBeneficiariesPage() {
       render: (row) => (
         <div>
           <div className="fw-semibold">{row.beneficiaryName}</div>
-          <div className="fs-13 av-muted">{row.beneficiaryEmail}</div>
+          <div className="fs-13 av-muted">{row.beneficiaryEmail || 'Chưa nhận email'}</div>
         </div>
       ),
     },
@@ -465,7 +494,7 @@ export default function OwnerBeneficiariesPage() {
     },
   ]
 
-  if (vaultsLoading) {
+  if (!hasWorkspace && vaultsLoading) {
     return (
       <>
         <PageHeader
@@ -483,7 +512,7 @@ export default function OwnerBeneficiariesPage() {
     )
   }
 
-  if (vaultsError) {
+  if (!hasWorkspace && vaultsError) {
     return (
       <>
         <PageHeader title="Người thụ hưởng" />
@@ -507,7 +536,7 @@ export default function OwnerBeneficiariesPage() {
     )
   }
 
-  if (!vaults.length) {
+  if (!effectiveVaults.length && !selectedVault) {
     return (
       <>
         <PageHeader
@@ -524,6 +553,9 @@ export default function OwnerBeneficiariesPage() {
       </>
     )
   }
+
+  const activeAffectedAssets = assets.filter((a) => !a.status || a.status === 'Active')
+  const isDetailBusy = Boolean(selectedVaultId) && detailLoading
 
   return (
     <>
@@ -543,26 +575,42 @@ export default function OwnerBeneficiariesPage() {
         )}
       />
 
-      {/* Thanh chọn kho */}
+      {/* Thanh chọn / tóm tắt kho */}
       <div className="av-vault-bar">
         <div className="av-vault-bar-left">
-          <label htmlFor="owner-vault-select" className="av-vault-bar-label mb-0">
-            Kho đang quản lý
-          </label>
-          <select
-            id="owner-vault-select"
-            className="av-input av-vault-select"
-            value={selectedVaultId}
-            onChange={handleVaultChange}
-          >
-            {vaults.map((v) => (
-              <option key={v.id} value={v.id}>{v.name}</option>
-            ))}
-          </select>
+          {hasWorkspace ? (
+            <>
+              <span className="av-vault-bar-label">Kho đang áp dụng:</span>
+              <strong style={{ color: 'var(--av-text)' }}>{selectedVault?.name || 'Kho hiện tại'}</strong>
+            </>
+          ) : (
+            <>
+              <label htmlFor="owner-vault-select" className="av-vault-bar-label mb-0">
+                Kho đang quản lý
+              </label>
+              <select
+                id="owner-vault-select"
+                className="av-input av-vault-select"
+                value={selectedVaultId}
+                onChange={handleVaultChange}
+              >
+                {effectiveVaults.map((v) => (
+                  <option key={v.id} value={v.id}>{v.name}</option>
+                ))}
+              </select>
+            </>
+          )}
           {selectedVault && <StatusBadge status={selectedVault.status} />}
         </div>
-        <div className="av-vault-bar-right">
-          Đã phân bổ đủ 100%: <strong>{completedAssetsCount}/{assets.length} tài sản</strong>
+        <div className="av-vault-bar-right d-flex align-items-center gap-3 flex-wrap">
+          <span>
+            Đã phân bổ đủ 100%: <strong>{completedAssetsCount}/{assets.length} tài sản</strong>
+          </span>
+          {selectedVaultId && (
+            <Link className="own-text-link" to={`/owner/assets/vaults/${selectedVaultId}`}>
+              Xem điều kiện kích hoạt kho →
+            </Link>
+          )}
         </div>
       </div>
 
@@ -658,7 +706,7 @@ export default function OwnerBeneficiariesPage() {
             </button>
           </div>
         </div>
-      ) : detailLoading ? (
+      ) : isDetailBusy ? (
         <div className="av-panel" aria-busy="true" aria-label="Đang tải dữ liệu phân bổ">
           <div className="av-skeleton">
             <div className="av-skeleton-line" style={{ width: '48%' }} />
@@ -733,7 +781,7 @@ export default function OwnerBeneficiariesPage() {
                           <span className="av-alloc-chip-pct">{alloc.percentage}%</span>
                           <div>
                             <div className="fw-semibold">{alloc.beneficiaryName}</div>
-                            <div className="fs-13 av-muted">{alloc.beneficiaryEmail}</div>
+                            <div className="fs-13 av-muted">{alloc.beneficiaryEmail || 'Chưa nhận email'}</div>
                           </div>
                           {canEditVault && (
                             <div className="d-flex align-items-center gap-1">
@@ -911,7 +959,17 @@ export default function OwnerBeneficiariesPage() {
             </div>
           ) : (
             <div className="av-instruction-box mb-3 fs-14">
-              Tỷ lệ đã nhập sẽ được áp dụng cho các tài sản trong <strong>{selectedVault?.name}</strong> còn đủ phần trăm trống (không vượt quá 100%).
+              <div className="mb-2">
+                Tỷ lệ đã nhập sẽ được áp dụng cho toàn bộ tài sản đang hoạt động trong <strong>{selectedVault?.name}</strong> (tổng không vượt quá 100%).
+              </div>
+              <div className="fw-semibold mb-1" style={{ color: 'var(--av-text)' }}>
+                Tài sản bị ảnh hưởng ({activeAffectedAssets.length})
+              </div>
+              <ul className="mb-0 ps-3">
+                {activeAffectedAssets.map((a) => (
+                  <li key={a.assetId}>{a.assetName}</li>
+                ))}
+              </ul>
             </div>
           )}
 

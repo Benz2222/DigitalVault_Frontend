@@ -297,7 +297,7 @@ describe('Đăng ký', () => {
     const user = userEvent.setup()
     const page = await openRegister()
     await fillRegister(user, page, 'moi@example.com')
-    expect(await within(page).findByRole('listitem', { current: 'step' })).toHaveTextContent('Xác nhận email')
+    await waitFor(() => expect(within(page).getByRole('listitem', { current: 'step' })).toHaveTextContent('Xác nhận email'))
     await user.type(await within(page).findByLabelText('Mã xác nhận'), '999999')
     await user.click(within(page).getByRole('button', { name: 'Xác nhận email' }))
     expect(await within(page).findByRole('alert')).toHaveTextContent(/không đúng hoặc đã hết hạn/)

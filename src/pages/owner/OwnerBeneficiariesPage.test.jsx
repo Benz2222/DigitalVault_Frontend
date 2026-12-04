@@ -1,7 +1,8 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { DEMO_PASSWORD, db } from '../../mocks/db'
+import { ownerDb, resetOwnerDb } from '../../mocks/ownerDb'
 import { renderApp } from '../../test/renderApp'
 
 const PASSWORD = DEMO_PASSWORD
@@ -20,22 +21,70 @@ async function loginAsOwner(user) {
   await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/owner/beneficiaries'))
 }
 
+beforeEach(() => {
+  resetOwnerDb()
+  const vault = ownerDb().vaults.find((v) => v.ownerId === 6)
+  const asset1 = ownerDb().assets.find((a) => a.vaultId === vault.id)
+  const asset2Id = '20000000-0000-4000-8000-000000000062'
+  ownerDb().assets.push({
+    ...asset1,
+    id: asset2Id,
+    name: 'Ví lưu trữ lạnh Ledger Nano X',
+    category: 'Crypto',
+    version: crypto.randomUUID(),
+  })
+  ownerDb().allocations.push({
+    id: 'alloc-mul-1',
+    vaultId: vault.id,
+    assetId: asset1.id,
+    userId: 4,
+    fullName: 'Phạm Thụ Hưởng',
+    email: 'beneficiary@example.com',
+    points: 6000,
+    percentage: 60,
+    status: 'Active',
+    version: 'v1',
+  })
+
+  const vault2Id = '10000000-0000-4000-8000-000000000066'
+  ownerDb().vaults.push({
+    id: vault2Id,
+    ownerId: 6,
+    name: 'Kho tài sản công việc',
+    description: '',
+    status: 'Draft',
+    version: crypto.randomUUID(),
+    updatedAt: new Date().toISOString(),
+  })
+  ownerDb().assets.push({
+    id: '20000000-0000-4000-8000-000000000066',
+    vaultId: vault2Id,
+    name: 'Tài khoản Google Workspace & Tên miền',
+    category: 'BusinessAccount',
+    description: '',
+    maskedIdentifier: 'Metadata mẫu',
+    hasSecret: false,
+    status: 'Active',
+    version: crypto.randomUUID(),
+    updatedAt: new Date().toISOString(),
+  })
+})
+
 describe('Quản lý người thụ hưởng & phân bổ tài sản (Owner)', () => {
   it('hiển thị kho đang quản lý, tiến độ phân bổ từng tài sản và đổi kho mượt mà', async () => {
     const user = userEvent.setup()
     renderApp('/')
     await loginAsOwner(user)
 
-    expect(await screen.findByText('Tài khoản tiết kiệm Vietcombank Priority')).toBeInTheDocument()
+    expect(await screen.findByText('Tài sản cá nhân mẫu')).toBeInTheDocument()
     expect(screen.getByText('60% / 100%')).toBeInTheDocument()
-    expect(screen.getByText('100% / 100%')).toBeInTheDocument()
+    expect(screen.getByText('0% / 100%')).toBeInTheDocument()
 
-    // Đổi sang kho thứ hai
+    // Đổi sang kho thứ hai bằng dropdown Kho đang quản lý của không gian Owner
     const vaultSelect = screen.getByLabelText('Kho đang quản lý')
-    await user.selectOptions(vaultSelect, 'vault-mul-2')
+    await user.selectOptions(vaultSelect, '10000000-0000-4000-8000-000000000066')
 
     expect(await screen.findByText('Tài khoản Google Workspace & Tên miền')).toBeInTheDocument()
-    expect(screen.getByText('Tài khoản GitHub Organization & Chứng chỉ')).toBeInTheDocument()
   })
 
   it('kiểm tra đầy đủ luật nghiệp vụ và sửa tỷ lệ phân bổ theo contract Swagger', async () => {
@@ -43,7 +92,7 @@ describe('Quản lý người thụ hưởng & phân bổ tài sản (Owner)', (
     renderApp('/')
     await loginAsOwner(user)
 
-    expect(await screen.findByText('Tài khoản tiết kiệm Vietcombank Priority')).toBeInTheDocument()
+    expect(await screen.findByText('Tài sản cá nhân mẫu')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Phân bổ tài sản' }))
     const dialog = await screen.findByRole('dialog')
@@ -96,7 +145,7 @@ describe('Quản lý người thụ hưởng & phân bổ tài sản (Owner)', (
 
     // Sửa tỷ lệ từ 30% -> 40%
     const editBtn = await screen.findByRole('button', {
-      name: 'Sửa tỷ lệ của Nguyễn Minh Anh tại Tài khoản tiết kiệm Vietcombank Priority',
+      name: 'Sửa tỷ lệ của Nguyễn Minh Anh tại Tài sản cá nhân mẫu',
     })
     await user.click(editBtn)
     const editDialog = await screen.findByRole('dialog')
@@ -113,7 +162,7 @@ describe('Quản lý người thụ hưởng & phân bổ tài sản (Owner)', (
     renderApp('/')
     await loginAsOwner(user)
 
-    expect(await screen.findByText('Tài khoản tiết kiệm Vietcombank Priority')).toBeInTheDocument()
+    expect(await screen.findByText('Tài sản cá nhân mẫu')).toBeInTheDocument()
 
     // Phân bổ cả kho 25% cho minhanh@example.com
     await user.click(screen.getByRole('button', { name: 'Phân bổ tài sản' }))

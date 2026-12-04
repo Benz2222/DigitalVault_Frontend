@@ -9,7 +9,24 @@ export async function getOwnerVaults(params = { page: 1, pageSize: 50 }) {
 /** GET /vaults/{vaultId}/allocations → VaultAllocationsDto { vaultId, assets } */
 export async function getVaultAllocations(vaultId) {
   const res = await axiosClient.get(`/vaults/${vaultId}/allocations`)
-  return res.data
+  if (Array.isArray(res.data?.assets)) return res.data
+
+  const items = Array.isArray(res.data?.items) ? res.data.items : []
+  const assetsRes = await axiosClient.get(`/vaults/${vaultId}/assets`, { params: { page: 1, pageSize: 100 } })
+  const assetList = Array.isArray(assetsRes.data?.items) ? assetsRes.data.items : []
+  const grouped = assetList.map((asset) => {
+    const assetAllocs = items.filter((a) => String(a.assetId) === String(asset.id))
+    const totalPct = assetAllocs.reduce((sum, a) => sum + (Number(a.percentage) || (Number(a.points) || 0) / 100), 0)
+    return {
+      assetId: asset.id,
+      assetName: asset.name,
+      category: asset.category,
+      status: asset.status,
+      totalPercentage: Math.round(totalPct * 100) / 100,
+      allocations: assetAllocs,
+    }
+  })
+  return { vaultId, items, assets: grouped }
 }
 
 /** POST /vaults/{vaultId}/assets/{assetId}/allocations → AllocationDto */
