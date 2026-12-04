@@ -5,6 +5,9 @@ import { PORTALS, portalItems } from './config/portals'
 import ExecutorCaseDetailPage from './pages/executor/ExecutorCaseDetailPage'
 import ExecutorCaseListPage from './pages/executor/ExecutorCaseListPage'
 import ExecutorOrdersPage from './pages/executor/ExecutorOrdersPage'
+import LegalCaseDetailPage from './pages/legal/LegalCaseDetailPage'
+import LegalCaseListPage from './pages/legal/LegalCaseListPage'
+import LegalHistoryPage from './pages/legal/LegalHistoryPage'
 import LandingPage from './pages/LandingPage'
 import LoginPage from './pages/auth/LoginPage'
 import RegisterPage from './pages/auth/RegisterPage'
@@ -28,6 +31,11 @@ const PAGES = {
     mailbox: <NotificationsPage role="Executor" />,
   },
   LegalVerifier: {
+    pending: <LegalCaseListPage group="pending" />,
+    approved: <LegalCaseListPage group="approved" />,
+    'additional-requests': <LegalCaseListPage group="additional-requests" />,
+    rejected: <LegalCaseListPage group="rejected" />,
+    history: <LegalHistoryPage />,
     notifications: <NotificationsPage role="LegalVerifier" />,
   },
   Beneficiary: {
@@ -41,6 +49,7 @@ const PAGES = {
 // Đường dẫn chi tiết mở rộng theo từng vai trò (vd: assets/:grantId).
 const EXTRA_ROUTES = {
   Executor: [{ path: 'cases/:caseId', element: <ExecutorCaseDetailPage /> }],
+  LegalVerifier: [{ path: 'cases/:caseId', element: <LegalCaseDetailPage /> }],
 }
 
 export default function App() {

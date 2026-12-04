@@ -66,3 +66,9 @@
    → tránh làm cả trang bị cuộn ngang trên điện thoại. Chỉ áp cho trang Executor. */
 .ex-page .av-table-wrap { position: relative; }
 
+/* Cổng Người thẩm định: kết quả kiểm tra chữ ký số, chữ ký của quyết định. */
+.lg-sig { display: flex; gap: 8px; align-items: flex-start; margin-top: 10px; padding: 8px 12px; border-radius: var(--av-radius); border: 1px solid; }
+.lg-sig.is-valid { background: var(--av-green-bg); border-color: var(--av-green-border); color: var(--av-green); }
+.lg-sig.is-invalid { background: var(--av-red-bg); border-color: var(--av-red-border); color: var(--av-red); }
+.lg-sig .fs-14 { color: var(--av-text-soft); }
+.lg-signed { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: var(--av-green); }

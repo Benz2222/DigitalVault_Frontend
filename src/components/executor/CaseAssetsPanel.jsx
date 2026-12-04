@@ -2,6 +2,7 @@ import StatusBadge from '../common/StatusBadge'
 import { CATEGORY_LABELS } from '../../utils/owner/rules'
 
 const BENEFICIARY_STATUS = {
+  Active: { label: 'Đang hiệu lực', tone: 'info' },
   Pending: { label: 'Chờ bàn giao', tone: 'neutral' },
   Granted: { label: 'Đã mở quyền', tone: 'info' },
   Accessed: { label: 'Đã truy cập', tone: 'info' },
@@ -10,7 +11,10 @@ const BENEFICIARY_STATUS = {
   Revoked: { label: 'Đã thu hồi', tone: 'neutral' },
 }
 
-/** Tài sản trong hồ sơ và tiến độ bàn giao cho từng người thụ hưởng (HandoverAssetProgressDto[]). */
+/**
+ * Tài sản trong hồ sơ và người thụ hưởng. Nhận HandoverAssetProgressDto[] (Executor: `beneficiaries`)
+ * hoặc LegalAssetAllocationSummaryDto[] (Legal: `allocations`).
+ */
 export default function CaseAssetsPanel({ assets }) {
   return (
     <section className="av-panel" aria-labelledby="ex-assets-title">
@@ -28,7 +32,7 @@ export default function CaseAssetsPanel({ assets }) {
           </div>
           {a.handoverInstructions && <p className="fs-14 mt-2 mb-0">Hướng dẫn: {a.handoverInstructions}</p>}
           <ul className="ex-benef">
-            {(a.beneficiaries ?? []).map((b) => (
+            {(a.beneficiaries ?? a.allocations ?? []).map((b) => (
               <li key={b.assignmentId}>
                 <span>{b.beneficiaryName} · <strong>{b.allocation}%</strong></span>
                 <StatusBadge {...(BENEFICIARY_STATUS[b.status] ?? { label: b.status, tone: 'neutral' })} dot={false} />

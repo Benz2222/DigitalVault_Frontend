@@ -39,6 +39,39 @@ export const CASE_GROUPS = Object.freeze({
   history: ['Completed', 'Cancelled', 'Declined'],
 })
 
+/**
+ * Kết quả một vòng thẩm định (`status` của review, `verificationStatus`, `decision` ở lịch sử Legal).
+ * TODO(BE): swagger để chuỗi tự do — đang đoán Pending / Approved / Rejected / Additional_Info.
+ */
+export const REVIEW_STATUS = Object.freeze({
+  Pending: { label: 'Đang chờ', tone: 'info' },
+  Approved: { label: 'Đã duyệt', tone: 'success' },
+  Rejected: { label: 'Từ chối', tone: 'danger' },
+  Additional_Info: { label: 'Yêu cầu bổ sung', tone: 'warning' },
+})
+export const reviewStatusMeta = (status) => REVIEW_STATUS[status] ?? fallback(status)
+
+/** Nhóm trạng thái theo từng mục menu của cổng Người thẩm định. */
+export const LEGAL_CASE_GROUPS = Object.freeze({
+  pending: ['Pending_Legal'],
+  'additional-requests': ['Additional_Info'],
+  rejected: ['Rejected'],
+  // Đã duyệt: gồm cả hồ sơ đang bàn giao / đã xong để người thẩm định vẫn mở lại và trao đổi.
+  approved: ['Approved', 'In_Progress', 'Completed'],
+})
+export function legalGroupForStatus(status) {
+  return Object.entries(LEGAL_CASE_GROUPS).find(([, list]) => list.includes(status))?.[0] ?? 'pending'
+}
+
+/** Nhận xét của người thẩm định: tối đa (FE), bắt buộc khi từ chối / yêu cầu bổ sung. */
+export const DECISION_COMMENT_MAX = 2000
+export function validateDecisionComment(value, { required }) {
+  const v = (value ?? '').trim()
+  if (required && !v) return 'Vui lòng nhập nhận xét cho người thi hành.'
+  if (v.length > DECISION_COMMENT_MAX) return `Nhận xét tối đa ${DECISION_COMMENT_MAX} ký tự.`
+  return ''
+}
+
 /** Mục menu chứa trạng thái (để nút "Quay lại" ở trang chi tiết về đúng danh sách). */
 export function groupForStatus(status) {
   return Object.entries(CASE_GROUPS).find(([, list]) => list.includes(status))?.[0] ?? 'orders'
