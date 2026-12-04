@@ -1,7 +1,15 @@
 import { authHandlers } from './handlers/authHandlers'
-import { ownerHandlers } from './handlers/ownerHandlers'
+import { beneficiaryHandlers } from './handlers/beneficiaryHandlers'
 import { notificationHandlers } from './handlers/notificationHandlers'
 import { ownerAccountHandlers } from './handlers/ownerAccountHandlers'
+import { ownerHandlers } from './handlers/ownerHandlers'
 
 // Gom handler theo nhóm tag của swagger.
-export const handlers = [...authHandlers, ...notificationHandlers, ...ownerAccountHandlers, ...ownerHandlers]
+// beneficiaryHandlers đứng trước vì ownerHandlers bắt mọi */api/v1/*.
+export const handlers = [
+  ...authHandlers,
+  ...notificationHandlers,
+  ...beneficiaryHandlers,
+  ...ownerAccountHandlers,
+  ...ownerHandlers,
+]

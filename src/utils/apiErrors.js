@@ -48,7 +48,9 @@ const BY_CODE = {
   HANDOVER_IN_PROGRESS: 'Kho đang trong quy trình bàn giao nên không thể thay đổi phân bổ.',
   VAULT_HAS_NO_ASSETS: 'Kho lưu trữ hiện chưa có tài sản hoạt động nào để phân bổ.',
   CONCURRENCY_CONFLICT: 'Dữ liệu vừa được cập nhật ở nơi khác. Vui lòng tải lại và thử lại.',
-  STEP_UP_REQUIRED: 'Vui lòng xác thực mã OTP để tiếp tục.',
+  STEP_UP_REQUIRED: 'Phiên xác thực bổ sung chưa kích hoạt hoặc đã hết hạn. Vui lòng xác thực OTP để tiếp tục.',
+  RECEIPT_ALREADY_CONFIRMED: 'Tài sản này đã được xác nhận nhận bàn giao trước đó.',
+  GRANT_NOT_ACCESSIBLE: 'Tài sản này chưa đến giai đoạn bàn giao hoặc bạn không có quyền tiếp cận.',
 }
 
 // Một số câu BE trả bằng tiếng Anh → câu tiếng Việt dễ hiểu.

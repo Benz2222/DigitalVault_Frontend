@@ -60,3 +60,8 @@ export async function updateAllocation(vaultId, allocationId, { percentage, vers
 export async function revokeAllocation(vaultId, allocationId) {
   await axiosClient.delete(`/vaults/${vaultId}/allocations/${allocationId}`)
 }
+
+/** DELETE /vaults/{vaultId}/beneficiaries/{beneficiaryId} → 204 */
+export async function removeVaultBeneficiary(vaultId, beneficiaryId) {
+  await axiosClient.delete(`/vaults/${vaultId}/beneficiaries/${beneficiaryId}`)
+}

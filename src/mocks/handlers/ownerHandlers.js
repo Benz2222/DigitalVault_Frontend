@@ -225,7 +225,17 @@ export const ownerHandlers = [http.all('*/api/v1/*', async ({ request }) => {
       }
       if (method === 'DELETE') { record.status = 'Revoked'; return new HttpResponse(null, { status: 204 }) }
     }
-    if (parts[2] === 'beneficiaries' && method === 'GET') return json({ items: store.allocations.filter(a => a.vaultId === vault.id && a.status === 'Active').map(withAllocationDto) })
+    if (parts[2] === 'beneficiaries') {
+      if (method === 'GET') return json({ items: store.allocations.filter(a => a.vaultId === vault.id && a.status === 'Active').map(withAllocationDto) })
+      if (method === 'DELETE' && parts[3]) {
+        editable(vault)
+        const targetId = String(parts[3])
+        const matching = store.allocations.filter(a => a.vaultId === vault.id && String(a.userId) === targetId && a.status === 'Active')
+        if (!matching.length) fail(404, 'Không tìm thấy người thụ hưởng trong kho.')
+        matching.forEach(a => { a.status = 'Revoked' })
+        return new HttpResponse(null, { status: 204 })
+      }
+    }
     if (parts[2] === 'beneficiary-allocations' && method === 'POST') { editable(vault); return json({ items: allocation(vault, store.assets.filter(a => a.vaultId === vault.id && a.status === 'Active').map(a => a.id), input, user) }, 201) }
     if (parts[2] !== 'assets') fail(404, 'Không tìm thấy endpoint.')
     if (parts.length === 3) {
