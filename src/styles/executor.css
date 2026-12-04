@@ -1,0 +1,74 @@
+/* Cổng Người thi hành. Tách file riêng để không đụng index.css dùng chung. */
+
+.ex-section { margin-bottom: 28px; }
+.ex-section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.ex-section-head h2 { font-size: 19px; font-weight: 600; margin: 0; letter-spacing: -.01em; }
+.ex-section-head p { margin: 2px 0 0; font-size: 14px; color: var(--av-text-faint); }
+
+/* Thẻ phân công kho */
+.ex-card-grid { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { .ex-card-grid { grid-template-columns: repeat(2, 1fr); } }
+.ex-card {
+  background: var(--av-surface); border: 1px solid var(--av-border); border-radius: var(--av-radius-lg);
+  box-shadow: var(--av-shadow); padding: 20px; display: flex; flex-direction: column; gap: 12px;
+}
+.ex-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.ex-card-title { font-size: 17px; font-weight: 600; margin: 0; }
+.ex-card-sub { font-size: 14px; color: var(--av-text-faint); margin: 2px 0 0; }
+.ex-card-meta { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14px; color: var(--av-text-soft); margin: 0; padding: 0; list-style: none; }
+.ex-card-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: auto; }
+.ex-deadline { color: var(--av-amber); font-weight: 600; }
+
+/* Bảng thông tin dạng nhãn – giá trị */
+.ex-kv { display: grid; gap: 14px 24px; grid-template-columns: 1fr; margin: 0; }
+@media (min-width: 720px) { .ex-kv { grid-template-columns: repeat(2, 1fr); } }
+@media (min-width: 1100px) { .ex-kv { grid-template-columns: repeat(3, 1fr); } }
+.ex-kv dt { font-size: 13px; font-weight: 500; color: var(--av-text-faint); margin-bottom: 2px; }
+.ex-kv dd { margin: 0; font-size: 15px; color: var(--av-text); word-break: break-word; }
+
+/* minmax(0, 1fr): cột không bị bảng giấy tờ kéo rộng ra (bảng tự cuộn ngang trong khung). */
+.ex-detail-grid { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1100px) { .ex-detail-grid { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); align-items: start; } }
+.ex-panel-title { font-size: 17px; font-weight: 600; margin: 0 0 14px; }
+.ex-stack { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+
+/* Ô nhập nhiều dòng (lý do, ghi chú) */
+.ex-textarea { height: auto; min-height: 112px; padding: 12px 16px; resize: vertical; line-height: 1.5; }
+.ex-counter { text-align: right; font-size: 13px; color: var(--av-text-faint); margin-top: 4px; }
+
+/* Tài sản & người thụ hưởng */
+.ex-asset { border: 1px solid var(--av-border); border-radius: var(--av-radius); padding: 14px 16px; }
+.ex-asset + .ex-asset { margin-top: 12px; }
+.ex-asset-head { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.ex-asset-name { font-weight: 600; margin: 0; }
+.ex-benef { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.ex-benef li { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; flex-wrap: wrap; }
+
+/* Nộp giấy tờ */
+.ex-upload { display: grid; gap: 12px; grid-template-columns: 1fr; padding-top: 16px; margin-top: 16px; border-top: 1px dashed var(--av-border-strong); }
+@media (min-width: 720px) { .ex-upload-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: end; } }
+.ex-file-input { padding: 10px 12px; height: auto; font-size: 14px; }
+
+/* Dòng thời gian */
+.ex-timeline { list-style: none; margin: 0; padding: 0; position: relative; }
+.ex-timeline li { position: relative; padding: 0 0 18px 26px; }
+.ex-timeline li::before { content: ''; position: absolute; left: 6px; top: 6px; width: 10px; height: 10px; border-radius: 50%; background: var(--av-primary); }
+.ex-timeline li::after { content: ''; position: absolute; left: 10px; top: 20px; bottom: 0; width: 2px; background: var(--av-border); }
+.ex-timeline li:last-child { padding-bottom: 0; }
+.ex-timeline li:last-child::after { display: none; }
+.ex-timeline-title { font-weight: 600; font-size: 15px; }
+.ex-timeline-meta { font-size: 13px; color: var(--av-text-faint); }
+.ex-timeline-reason { font-size: 14px; color: var(--av-text-soft); margin-top: 2px; }
+
+.ex-action-bar { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Nhãn ẩn (visually-hidden, position:absolute) trong bảng không được thoát khỏi khung cuộn ngang
+   → tránh làm cả trang bị cuộn ngang trên điện thoại. Chỉ áp cho trang Executor. */
+.ex-page .av-table-wrap { position: relative; }
+
+/* Cổng Người thẩm định: kết quả kiểm tra chữ ký số, chữ ký của quyết định. */
+.lg-sig { display: flex; gap: 8px; align-items: flex-start; margin-top: 10px; padding: 8px 12px; border-radius: var(--av-radius); border: 1px solid; }
+.lg-sig.is-valid { background: var(--av-green-bg); border-color: var(--av-green-border); color: var(--av-green); }
+.lg-sig.is-invalid { background: var(--av-red-bg); border-color: var(--av-red-border); color: var(--av-red); }
+.lg-sig .fs-14 { color: var(--av-text-soft); }
+.lg-signed { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: var(--av-green); }

@@ -1,6 +1,8 @@
+import { issueMockTokens, revokeMockSession } from '../sessions'
 import { http, HttpResponse } from 'msw'
 import { DEMO_OTP, DEMO_RECOVERY_CODE, db, persist, randomId } from '../db'
 import { userFromRequest } from '../helpers'
+import { hasMockPassword, matchesMockPassword, setMockPassword } from '../passwords'
 
 // Giả lập tag Auth + GET /me của BE /api/v1, đúng hình dạng DTO và ProblemDetails (có `code`) BE trả thật.
 const API = '*/api/v1'
@@ -28,27 +30,13 @@ const findByEmail = (email) =>
 
 const toUserDto = (u) => ({ id: u.id, fullName: u.fullName, email: u.email, roles: u.roles })
 
-function issueTokens(user) {
-  const d = db()
-  const accessToken = `mock-access-${user.id}-${randomId(12)}`
-  const refreshToken = `mock-refresh-${user.id}-${randomId(12)}`
-  d.accessTokens[accessToken] = user.id
-  d.refreshTokens[refreshToken] = user.id
-  persist()
-  return {
-    accessToken,
-    accessTokenExpiresAt: new Date(Date.now() + 15 * 60000).toISOString(),
-    refreshToken,
-    refreshTokenExpiresAt: new Date(Date.now() + 7 * 86400000).toISOString(),
-    user: toUserDto(user),
-  }
-}
+const issueTokens = (user, previousRefreshToken) => issueMockTokens(user, { previousRefreshToken })
 
 export const authHandlers = [
   http.post(`${API}/auth/login`, async ({ request }) => {
     const { email, password } = await request.json()
     const user = findByEmail(email)
-    if (!user || user.password !== password) return problem(401, 'INVALID_CREDENTIALS', 'Invalid credentials.')
+    if (!await matchesMockPassword(user, password)) return problem(401, 'INVALID_CREDENTIALS', 'Invalid credentials.')
     // Swagger: 401 INVALID_CREDENTIALS | ACCOUNT_LOCKED_OUT | EMAIL_NOT_VERIFIED | ACCOUNT_DISABLED.
     if (user.status === 'Locked') return problem(401, 'ACCOUNT_LOCKED_OUT', 'The account is locked out.')
     if (!user.emailVerified) return problem(401, 'EMAIL_NOT_VERIFIED', 'Email is not verified.')
@@ -79,11 +67,13 @@ export const authHandlers = [
   http.post(`${API}/auth/2fa/verify`, async ({ request }) => {
     const { challengeId, code } = await request.json()
     const c = db().challenges[challengeId]
-    if (!c || c.expiresAt < Date.now() || (code !== DEMO_OTP && code !== DEMO_RECOVERY_CODE)) {
+    const user = c && db().users.find(u => u.id === c.userId)
+    if (!c || !user || c.expiresAt < Date.now() || (code !== DEMO_OTP && (code !== DEMO_RECOVERY_CODE || user.mockRecoveryAvailable === false))) {
       return problem(401, 'INVALID_TWO_FACTOR_CODE', 'The code is invalid or has expired.')
     }
     delete db().challenges[challengeId]
-    return HttpResponse.json(issueTokens(db().users.find((u) => u.id === c.userId)))
+    if (code === DEMO_RECOVERY_CODE) user.mockRecoveryAvailable = false
+    return HttpResponse.json(issueTokens(user))
   }),
 
   http.post(`${API}/auth/2fa/resend`, () => new HttpResponse(null, { status: 204 })),
@@ -102,12 +92,12 @@ export const authHandlers = [
       id: d.nextUserId++,
       fullName: fullName.trim(),
       email: email.trim(),
-      password,
       roles: ['Owner'],
       status: 'PendingVerification',
       emailVerified: false,
       twoFactorMethod: null,
     }
+    await setMockPassword(user, password)
     d.users.push(user)
     persist()
     return HttpResponse.json({ userId: user.id, status: user.status }, { status: 201 })
@@ -138,7 +128,7 @@ export const authHandlers = [
     if (!user || code !== DEMO_OTP) {
       return problem(400, 'INVALID_OTP', 'The verification code is invalid or has expired.')
     }
-    user.password = newPassword
+    await setMockPassword(user, newPassword)
     persist()
     return new HttpResponse(null, { status: 204 })
   }),
@@ -149,7 +139,7 @@ export const authHandlers = [
     const userId = d.refreshTokens[refreshToken]
     if (!userId) return problem(401, 'INVALID_REFRESH_TOKEN', 'The refresh token is invalid.')
     delete d.refreshTokens[refreshToken]
-    return HttpResponse.json(issueTokens(d.users.find((u) => u.id === userId)))
+    return HttpResponse.json(issueTokens(d.users.find((u) => u.id === userId), refreshToken))
   }),
 
   http.get(`${API}/me`, ({ request }) => {
@@ -157,8 +147,8 @@ export const authHandlers = [
     if (!user) return problem(401, 'UNAUTHENTICATED', 'Unauthorized')
     return HttpResponse.json({
       ...toUserDto(user),
-      phone: null,
-      hasPassword: true,
+      phone: user.phone || null,
+      hasPassword: hasMockPassword(user),
       twoFactorEnabled: Boolean(user.twoFactorMethod),
       twoFactorMethod: user.twoFactorMethod,
       googleLinked: false,
@@ -169,6 +159,8 @@ export const authHandlers = [
     const { refreshToken } = await request.json().catch(() => ({}))
     const d = db()
     const auth = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '')
+    const session = d.sessions?.find(s => s.accessToken === auth || s.refreshToken === refreshToken)
+    if (session) revokeMockSession(session)
     delete d.accessTokens[auth]
     if (refreshToken) delete d.refreshTokens[refreshToken]
     persist()

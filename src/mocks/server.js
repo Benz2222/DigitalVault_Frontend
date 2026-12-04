@@ -1,5 +1,9 @@
 import { setupServer } from 'msw/node'
 import { handlers } from './handlers'
+import { executorHandlers } from './handlers/executorHandlers'
+import { legalHandlers } from './handlers/legalHandlers'
 
 // Dùng cho Vitest.
-export const server = setupServer(...handlers)
+// Handler Executor/Legal đăng ký riêng ở đây (không sửa handlers.js để tránh xung đột với nhánh khác)
+// và phải đứng TRƯỚC: ownerHandlers trong handlers.js bắt mọi */api/v1/*.
+export const server = setupServer(...executorHandlers, ...legalHandlers, ...handlers)

@@ -2,9 +2,17 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import PortalLayout from './components/layout/PortalLayout'
 import ProtectedRoute from './components/routing/ProtectedRoute'
 import { PORTALS, portalItems } from './config/portals'
+import ExecutorCaseDetailPage from './pages/executor/ExecutorCaseDetailPage'
+import ExecutorCaseListPage from './pages/executor/ExecutorCaseListPage'
+import ExecutorOrdersPage from './pages/executor/ExecutorOrdersPage'
+import LegalCaseDetailPage from './pages/legal/LegalCaseDetailPage'
+import LegalCaseListPage from './pages/legal/LegalCaseListPage'
+import LegalHistoryPage from './pages/legal/LegalHistoryPage'
 import LandingPage from './pages/LandingPage'
 import LoginPage from './pages/auth/LoginPage'
 import RegisterPage from './pages/auth/RegisterPage'
+import OwnerWorkspace from './components/owner/OwnerWorkspace'
+import { ownerPages, ownerExtraRoutes } from './pages/owner/ownerPages'
 import NotificationsPage from './pages/common/NotificationsPage'
 import PlaceholderPage from './pages/common/PlaceholderPage'
 import { ROLE_INFO } from './utils/roleRoutes'
@@ -15,9 +23,19 @@ const PAGES = {
     notifications: <NotificationsPage role="Owner" />,
   },
   Executor: {
+    orders: <ExecutorOrdersPage />,
+    pending: <ExecutorCaseListPage group="pending" />,
+    approved: <ExecutorCaseListPage group="approved" />,
+    'in-progress': <ExecutorCaseListPage group="in-progress" />,
+    history: <ExecutorCaseListPage group="history" />,
     mailbox: <NotificationsPage role="Executor" />,
   },
   LegalVerifier: {
+    pending: <LegalCaseListPage group="pending" />,
+    approved: <LegalCaseListPage group="approved" />,
+    'additional-requests': <LegalCaseListPage group="additional-requests" />,
+    rejected: <LegalCaseListPage group="rejected" />,
+    history: <LegalHistoryPage />,
     notifications: <NotificationsPage role="LegalVerifier" />,
   },
   Beneficiary: {
@@ -29,7 +47,10 @@ const PAGES = {
 }
 
 // Đường dẫn chi tiết mở rộng theo từng vai trò (vd: assets/:grantId).
-const EXTRA_ROUTES = {}
+const EXTRA_ROUTES = {
+  Executor: [{ path: 'cases/:caseId', element: <ExecutorCaseDetailPage /> }],
+  LegalVerifier: [{ path: 'cases/:caseId', element: <LegalCaseDetailPage /> }],
+}
 
 export default function App() {
   return (
@@ -45,12 +66,15 @@ export default function App() {
             path={prefix}
             element={(
               <ProtectedRoute role={role}>
-                <PortalLayout role={role} />
+                <PortalLayout role={role} ownerTheme={role === 'Owner'} />
               </ProtectedRoute>
             )}
           >
             <Route index element={<Navigate to={home} replace />} />
-            {portalItems(role).map((item) => (
+            {role === 'Owner' ? <Route element={<OwnerWorkspace />}>
+              {portalItems(role).map(item => <Route key={item.path} path={item.path} element={PAGES[role]?.[item.path] ?? ownerPages[item.path] ?? <PlaceholderPage title={item.label} />} />)}
+              {ownerExtraRoutes.map(route => <Route key={route.path} path={route.path} element={route.element} />)}
+            </Route> : portalItems(role).map((item) => (
               <Route
                 key={item.path}
                 path={item.path}

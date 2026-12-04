@@ -638,3 +638,89 @@ select.av-input { padding-right: 36px; }
   .av-notif-dot { margin-top: 8px; }
   .av-notif-actions { margin-left: 0; width: 100%; }
 }
+
+/* ---------- Quản lý kho & phân bổ người thụ hưởng ---------- */
+.av-vault-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+  padding: 16px 20px; margin-bottom: 20px;
+  background: var(--av-surface); border: 1px solid var(--av-border);
+  border-radius: var(--av-radius-lg); box-shadow: var(--av-shadow);
+}
+.av-vault-bar-left { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.av-vault-bar-label {
+  font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--av-text-faint);
+}
+.av-vault-select { width: auto; min-width: 240px; height: 42px; font-size: 15px; font-weight: 600; }
+.av-vault-bar-right { font-size: 14px; color: var(--av-text-soft); }
+
+.av-alloc-grid { display: grid; gap: 16px; grid-template-columns: 1fr; }
+.av-alloc-card {
+  background: var(--av-surface); border: 1px solid var(--av-border); border-radius: var(--av-radius-lg);
+  padding: 22px 24px; box-shadow: var(--av-shadow);
+}
+.av-alloc-card-head {
+  display: flex; align-items: flex-start; justify-content: space-between;
+  gap: 16px; flex-wrap: wrap; margin-bottom: 14px;
+}
+.av-alloc-title { margin: 0; font-size: 18px; font-weight: 700; color: var(--av-text); }
+.av-alloc-sub { margin: 2px 0 0; font-size: 14px; color: var(--av-text-faint); }
+.av-alloc-progress-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  font-size: 14px; margin-bottom: 8px; color: var(--av-text-soft);
+}
+.av-alloc-bar {
+  height: 8px; border-radius: 999px; background: var(--av-primary-tint);
+  border: 1px solid var(--av-border); overflow: hidden; margin-bottom: 16px;
+}
+.av-alloc-bar-fill { height: 100%; border-radius: 999px; background: var(--av-primary); transition: width .25s ease; }
+.av-alloc-bar-fill.is-complete { background: var(--av-green); }
+
+.av-alloc-chips { display: flex; flex-wrap: wrap; gap: 10px; }
+.av-alloc-chip {
+  display: inline-flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 12px;
+  background: var(--av-bg); border: 1px solid var(--av-border); font-size: 14px;
+}
+.av-alloc-chip-pct {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 44px; padding: 2px 8px;
+  border-radius: 999px; background: var(--av-primary); color: #fff; font-weight: 700; font-size: 13px;
+}
+.av-alloc-chip-remove {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 26px; height: 26px; border-radius: 50%; border: 0; background: transparent;
+  color: var(--av-text-faint); cursor: pointer;
+}
+.av-alloc-chip-remove:hover { background: var(--av-red-bg); color: var(--av-red); }
+
+/* Công tắc chọn phạm vi phân bổ trong hộp thoại */
+.av-scope-switch {
+  display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; padding: 4px;
+  border-radius: 999px; background: var(--av-primary-tint); border: 1px solid var(--av-border);
+  margin-bottom: 18px;
+}
+.av-scope-btn {
+  min-height: 38px; padding: 0 14px; border-radius: 999px; border: 0;
+  background: transparent; color: var(--av-text-soft); font-size: 14px; font-weight: 600; cursor: pointer;
+  transition: background .15s, color .15s;
+}
+.av-scope-btn.is-active { background: var(--av-primary); color: #fff; }
+
+.av-preset-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.av-preset-btn {
+  padding: 5px 12px; border-radius: 999px; border: 1px solid var(--av-border);
+  background: var(--av-surface); color: var(--av-text-soft); font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.av-preset-btn:hover { background: var(--av-hover); color: var(--av-text); border-color: var(--av-border-strong); }
+
+.av-section-title-sm { margin: 28px 0 12px; font-size: 17px; font-weight: 700; color: var(--av-text); }
+.av-instruction-box {
+  padding: 14px 16px; border-radius: var(--av-radius);
+  background: var(--av-bg); border: 1px solid var(--av-border);
+  color: var(--av-text-soft); font-size: 14px; line-height: 1.65;
+}
+.av-textarea {
+  width: 100%; min-height: 84px; padding: 12px 14px; border-radius: 12px; resize: vertical;
+  border: 1px solid var(--av-border-strong); background: var(--av-surface); color: var(--av-text);
+  font-size: 15px; line-height: 1.55; outline: none; transition: border-color .15s, box-shadow .15s;
+}
+.av-textarea:focus { border-color: var(--av-primary); box-shadow: 0 0 0 4px rgba(10, 10, 10, .08); }
