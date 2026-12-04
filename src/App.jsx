@@ -2,6 +2,9 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import PortalLayout from './components/layout/PortalLayout'
 import ProtectedRoute from './components/routing/ProtectedRoute'
 import { PORTALS, portalItems } from './config/portals'
+import ExecutorCaseDetailPage from './pages/executor/ExecutorCaseDetailPage'
+import ExecutorCaseListPage from './pages/executor/ExecutorCaseListPage'
+import ExecutorOrdersPage from './pages/executor/ExecutorOrdersPage'
 import LandingPage from './pages/LandingPage'
 import LoginPage from './pages/auth/LoginPage'
 import RegisterPage from './pages/auth/RegisterPage'
@@ -17,6 +20,11 @@ const PAGES = {
     notifications: <NotificationsPage role="Owner" />,
   },
   Executor: {
+    orders: <ExecutorOrdersPage />,
+    pending: <ExecutorCaseListPage group="pending" />,
+    approved: <ExecutorCaseListPage group="approved" />,
+    'in-progress': <ExecutorCaseListPage group="in-progress" />,
+    history: <ExecutorCaseListPage group="history" />,
     mailbox: <NotificationsPage role="Executor" />,
   },
   LegalVerifier: {
@@ -31,7 +39,9 @@ const PAGES = {
 }
 
 // Đường dẫn chi tiết mở rộng theo từng vai trò (vd: assets/:grantId).
-const EXTRA_ROUTES = {}
+const EXTRA_ROUTES = {
+  Executor: [{ path: 'cases/:caseId', element: <ExecutorCaseDetailPage /> }],
+}
 
 export default function App() {
   return (

@@ -28,6 +28,11 @@ const BY_CODE = {
   INVALID_REFRESH_TOKEN: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
   REFRESH_TOKEN_REUSED: 'Phiên đăng nhập không còn hợp lệ. Vui lòng đăng nhập lại.',
   UNAUTHENTICATED: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+  // Mã chung cho các API nghiệp vụ (Executor, hồ sơ bàn giao, giấy tờ).
+  FORBIDDEN: 'Bạn không có quyền thực hiện thao tác này.',
+  NOT_FOUND: 'Không tìm thấy dữ liệu yêu cầu. Có thể đã bị xóa hoặc không còn thuộc quyền của bạn.',
+  PAYLOAD_TOO_LARGE: 'Tệp tải lên quá lớn. Vui lòng chọn tệp nhỏ hơn.',
+  UNSUPPORTED_FILE_TYPE: 'Định dạng tệp không được hỗ trợ. Vui lòng chọn tệp PDF hoặc ảnh.',
   INVALID_GOOGLE_TOKEN: 'Đăng nhập Google không thành công. Vui lòng thử lại.',
   GOOGLE_ACCOUNT_MISMATCH: 'Tài khoản Google này không khớp với tài khoản đã liên kết. Vui lòng chọn đúng tài khoản Google.',
   GOOGLE_UNAVAILABLE: 'Dịch vụ Google đang tạm lỗi. Vui lòng thử lại sau ít phút.',

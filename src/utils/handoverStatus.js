@@ -1,0 +1,144 @@
+// Trạng thái hồ sơ bàn giao & phân công Executor (giá trị đúng như BE /api/v1 trả, có dấu gạch dưới).
+// Hồ sơ theo swagger (OwnerHandoverCaseDto.status): Pending_Executor, Draft, Pending_Legal, Additional_Info, Approved,
+// In_Progress, Completed, Rejected, Declined, Cancelled. KHÔNG có `Released` (đó là trạng thái của kho) — gửi Status=Released → 400.
+// Để riêng ở đây (không sửa statusMeta.js dùng chung) — StatusBadge nhận label/tone truyền vào.
+
+export const CASE_STATUS = Object.freeze({
+  Pending_Executor: { label: 'Chờ bạn tiếp nhận', tone: 'warning' },
+  Draft: { label: 'Bản nháp', tone: 'neutral' },
+  Pending_Legal: { label: 'Chờ thẩm định', tone: 'info' },
+  Additional_Info: { label: 'Cần bổ sung', tone: 'warning' },
+  Rejected: { label: 'Bị từ chối', tone: 'danger' },
+  Approved: { label: 'Đã duyệt pháp lý', tone: 'success' },
+  In_Progress: { label: 'Đang bàn giao', tone: 'info' },
+  Completed: { label: 'Hoàn tất', tone: 'success' },
+  Declined: { label: 'Đã từ chối tiếp nhận', tone: 'neutral' },
+  Cancelled: { label: 'Đã hủy', tone: 'neutral' },
+})
+
+export const ASSIGNMENT_STATUS = Object.freeze({
+  Pending: { label: 'Chờ bạn phản hồi', tone: 'warning' },
+  Active: { label: 'Đang phụ trách', tone: 'success' },
+  Declined: { label: 'Đã từ chối', tone: 'neutral' },
+  Revoked: { label: 'Đã bị thu hồi', tone: 'neutral' },
+  Expired: { label: 'Quá hạn phản hồi', tone: 'neutral' },
+  Ended: { label: 'Đã kết thúc', tone: 'neutral' },
+  Completed: { label: 'Đã hoàn tất bàn giao', tone: 'success' }, // BE thật trả khi hồ sơ của kho hoàn tất
+})
+
+const fallback = (status) => ({ label: status ? String(status) : 'Không xác định', tone: 'neutral' })
+export const caseStatusMeta = (status) => CASE_STATUS[status] ?? fallback(status)
+export const assignmentStatusMeta = (status) => ASSIGNMENT_STATUS[status] ?? fallback(status)
+
+/** Nhóm trạng thái theo từng mục menu của cổng Executor. */
+export const CASE_GROUPS = Object.freeze({
+  orders: ['Pending_Executor', 'Draft'],
+  pending: ['Pending_Legal', 'Additional_Info', 'Rejected'],
+  approved: ['Approved'],
+  'in-progress': ['In_Progress'],
+  history: ['Completed', 'Cancelled', 'Declined'],
+})
+
+/** Mục menu chứa trạng thái (để nút "Quay lại" ở trang chi tiết về đúng danh sách). */
+export function groupForStatus(status) {
+  return Object.entries(CASE_GROUPS).find(([, list]) => list.includes(status))?.[0] ?? 'orders'
+}
+
+// ---- Thao tác Executor được phép theo trạng thái (BE luôn kiểm tra lại) ----
+export const canRespondToCase = (status) => status === 'Pending_Executor'
+/** Nộp giấy tờ & gửi thẩm định: bản nháp, hoặc khi người thẩm định trả về. */
+export const canEditEvidence = (status) => ['Draft', 'Additional_Info', 'Rejected'].includes(status)
+export const canSubmitCase = canEditEvidence
+/**
+ * Hồ sơ đang bàn giao: BE THẬT tự hoàn tất khi TẤT CẢ người thụ hưởng xác nhận đã nhận
+ * (POST /beneficiary/inheritances/{grantId}/receipt → CompleteHandover, actor Beneficiary).
+ * Người thi hành không bấm hoàn tất (nút đã bỏ; API /executor/cases/{id}/complete chờ BE xác nhận còn dùng không).
+ */
+export const isHandoverOpen = (status) => ['Approved', 'In_Progress'].includes(status)
+const RECEIVED = ['Received', 'Completed']
+/** Đếm người thụ hưởng đã xác nhận nhận tài sản (mỗi phân bổ tài sản tính một lượt). */
+export function receiptProgress(assets) {
+  const all = (assets ?? []).flatMap((a) => a.beneficiaries ?? a.allocations ?? [])
+  return { received: all.filter((b) => RECEIVED.includes(b.status)).length, total: all.length }
+}
+
+/**
+ * Trao đổi Người thi hành ↔ Người thẩm định trong suốt quá trình bàn giao (nghĩa rộng): từ khi hồ sơ được gửi
+ * thẩm định tới trước khi kết thúc. Bản nháp / chờ tiếp nhận (chưa có người thẩm định) và hồ sơ đã kết thúc → chỉ xem.
+ * TODO(BE): xác nhận API gửi tin nhắn cho phép ở những trạng thái nào.
+ */
+export const CHAT_OPEN_STATUSES = Object.freeze(['Pending_Legal', 'Additional_Info', 'Rejected', 'Approved', 'In_Progress'])
+export const canChatOnCase = (status) => CHAT_OPEN_STATUSES.includes(status)
+/** Câu giải thích khi khung chat chỉ cho xem. */
+export const chatClosedReason = (status) => (['Draft', 'Pending_Executor'].includes(status)
+  ? 'Trao đổi sẽ mở khi hồ sơ được gửi thẩm định.'
+  : 'Hồ sơ đã kết thúc nên không gửi thêm tin nhắn. Bạn vẫn xem lại được tin nhắn cũ.')
+/** Giới hạn độ dài tin nhắn phía FE (BE chưa ghi trong swagger, BE kiểm tra lại). */
+export const CONVERSATION_MESSAGE_MAX = 2000
+
+export const canRespondToAssignment = (status) => status === 'Pending'
+export const canCreateCaseFromAssignment = (status) => status === 'Active'
+
+/**
+ * Loại giấy tờ khi nộp ở /documents. Swagger để `DocumentType` là chuỗi tự do, chưa có danh sách giá trị.
+ * TODO(BE): xác nhận danh sách giá trị hợp lệ; giấy chứng tử dùng API riêng /death-certificate.
+ */
+export const DOCUMENT_TYPES = Object.freeze([
+  { value: 'SupportingEvidence', label: 'Bằng chứng bổ sung' },
+  { value: 'IdentityDocument', label: 'Giấy tờ tùy thân' },
+  { value: 'LegalDocument', label: 'Văn bản pháp lý' },
+  { value: 'Other', label: 'Khác' },
+])
+
+const DOCUMENT_LABELS = { DeathCertificate: 'Giấy chứng tử', ...Object.fromEntries(DOCUMENT_TYPES.map((t) => [t.value, t.label])) }
+export const documentTypeLabel = (type) => DOCUMENT_LABELS[type] ?? type ?? '—'
+
+/**
+ * Nhãn tiếng Việt cho hành động trong dòng thời gian. Tên hành động THẬT của BE (đã thấy khi thử BE thật,
+ * khớp danh sách trong pages/owner/labels.js) + vài tên cũ mà mock đang dùng. Chưa biết → giữ nguyên.
+ */
+const ACTION_LABELS = {
+  OpenPendingExecutor: 'Mở hồ sơ, chờ người thi hành',
+  OpenCollectingEvidence: 'Mở hồ sơ, thu thập giấy tờ',
+  ExecutorAccept: 'Tiếp nhận hồ sơ',
+  ExecutorDecline: 'Từ chối tiếp nhận',
+  ExecutorTimeout: 'Hết hạn tiếp nhận',
+  ExecutorTimeoutReassign: 'Hệ thống giao lại người thi hành',
+  SubmitForLegalReview: 'Gửi thẩm định',
+  VerifierApprove: 'Duyệt pháp lý',
+  VerifierReject: 'Từ chối hồ sơ',
+  VerifierRequestInfo: 'Yêu cầu bổ sung',
+  ReleaseGrants: 'Mở quyền bàn giao cho người thụ hưởng',
+  CompleteHandover: 'Hoàn tất bàn giao',
+  OwnerHalt: 'Chủ sở hữu dừng hồ sơ',
+  AdminCancel: 'Quản trị viên hủy hồ sơ',
+  Created: 'Tạo hồ sơ',
+  Accepted: 'Tiếp nhận hồ sơ',
+  Declined: 'Từ chối tiếp nhận',
+  DocumentUploaded: 'Nộp giấy tờ',
+  Submitted: 'Gửi thẩm định',
+  Approved: 'Duyệt pháp lý',
+  Rejected: 'Từ chối hồ sơ',
+  AdditionalInfoRequested: 'Yêu cầu bổ sung',
+  Released: 'Mở bàn giao',
+  Completed: 'Hoàn tất bàn giao',
+  Cancelled: 'Hủy hồ sơ',
+}
+export const timelineActionLabel = (action) => ACTION_LABELS[action] ?? action ?? '—'
+
+const ROLE_LABELS = {
+  Owner: 'Chủ sở hữu', Executor: 'Người thi hành', LegalVerifier: 'Người thẩm định', Beneficiary: 'Người thụ hưởng', Admin: 'Quản trị viên', System: 'Hệ thống',
+}
+export const actorRoleLabel = (role) => ROLE_LABELS[role] ?? role ?? ''
+
+/** Ghi chú gửi thẩm định: giới hạn hợp lý phía FE (BE kiểm tra lại). */
+export const SUBMIT_NOTE_MAX = 2000
+/** Lý do từ chối: bắt buộc, tối đa 1000 ký tự. */
+export const DECLINE_REASON_MAX = 1000
+
+export function validateDeclineReason(value) {
+  const v = (value ?? '').trim()
+  if (!v) return 'Vui lòng nhập lý do từ chối.'
+  if (v.length > DECLINE_REASON_MAX) return `Lý do tối đa ${DECLINE_REASON_MAX} ký tự.`
+  return ''
+}
