@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { CheckCircle2, FileCheck2 } from 'lucide-react'
-import { confirmBeneficiaryReceipt } from '../../callapi/beneficiaryApi'
+import { confirmBeneficiaryReceipt, formatCategoryLabel } from '../../callapi/beneficiaryApi'
 import { emitNotificationsUpdated } from '../../callapi/notificationApi'
 import { translateApiError } from '../../utils/apiErrors'
 import { formatDateTime } from '../../utils/formatters'
@@ -8,7 +8,7 @@ import Alert from '../common/Alert'
 import AvModal from '../common/AvModal'
 import StatusBadge from '../common/StatusBadge'
 
-/** Hộp thoại xem chi tiết biên nhận và xác nhận đã nhận bàn giao tài sản số. */
+/** Hộp thoại xem chi tiết biên nhận và xác nhận đã nhận bàn giao tài sản số (POST /beneficiary/inheritances/{grantId}/receipt). */
 export default function ReceiptDetailModal({ show, onHide, receipt, onConfirmed }) {
   const [note, setNote] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -16,7 +16,8 @@ export default function ReceiptDetailModal({ show, onHide, receipt, onConfirmed 
 
   if (!receipt) return null
 
-  const isConfirmed = receipt.grantStatus === 'Confirmed'
+  const isConfirmed = receipt.status === 'Received' || receipt.status === 'Confirmed'
+  const receiptLabel = receipt.receiptId ? `BN-#${receipt.receiptId}` : `GRT-#${receipt.grantId}`
 
   const handleClose = () => {
     setNote('')
@@ -45,8 +46,8 @@ export default function ReceiptDetailModal({ show, onHide, receipt, onConfirmed 
       show={show}
       onHide={handleClose}
       size="lg"
-      title={`Biên nhận bàn giao ${receipt.receiptCode}`}
-      subtitle={`${receipt.assetTitle} • Hồ sơ ${receipt.handoverCode}`}
+      title={`Biên nhận bàn giao ${receiptLabel}`}
+      subtitle={`${receipt.assetName} • Hồ sơ ${receipt.caseNumber}`}
       footer={
         isConfirmed ? (
           <button type="button" className="av-btn is-sm" onClick={handleClose}>
@@ -75,46 +76,39 @@ export default function ReceiptDetailModal({ show, onHide, receipt, onConfirmed 
               Thông tin chứng từ bàn giao
             </span>
           </div>
-          <StatusBadge status={receipt.grantStatus} />
+          <StatusBadge status={receipt.status} />
         </div>
 
         <div className="av-kv-list">
           <div>
-            <div className="av-kv-label">Mã biên nhận</div>
-            <div className="av-kv-val">{receipt.receiptCode}</div>
+            <div className="av-kv-label">Mã quyền tiếp nhận</div>
+            <div className="av-kv-val">{receiptLabel}</div>
           </div>
           <div>
             <div className="av-kv-label">Hồ sơ bàn giao</div>
-            <div className="av-kv-val">{receipt.handoverCode}</div>
+            <div className="av-kv-val">{receipt.caseNumber}</div>
           </div>
           <div>
             <div className="av-kv-label">Kho di sản</div>
             <div className="av-kv-val">{receipt.vaultName}</div>
           </div>
           <div>
-            <div className="av-kv-label">Chủ sở hữu &amp; Tỷ lệ hưởng</div>
+            <div className="av-kv-label">Phân loại &amp; Tỷ lệ hưởng</div>
             <div className="av-kv-val">
-              {receipt.ownerName} ({receipt.sharePercentage}%)
+              {formatCategoryLabel(receipt.category)} ({receipt.percentage}%)
             </div>
           </div>
           <div>
             <div className="av-kv-label">Thời điểm mở khóa</div>
-            <div className="av-kv-val">{formatDateTime(receipt.unlockedAt)}</div>
+            <div className="av-kv-val">{receipt.grantedAt ? formatDateTime(receipt.grantedAt) : '—'}</div>
           </div>
           <div>
             <div className="av-kv-label">Thời điểm xác nhận nhận</div>
             <div className="av-kv-val">
-              {receipt.receiptConfirmedAt ? formatDateTime(receipt.receiptConfirmedAt) : 'Chờ người thụ hưởng xác nhận'}
+              {receipt.receivedAt ? formatDateTime(receipt.receivedAt) : 'Chờ người thụ hưởng xác nhận'}
             </div>
           </div>
         </div>
-
-        {isConfirmed && receipt.receiptProofHash && (
-          <div>
-            <div className="av-kv-label mb-1">Mã băm bằng chứng kiểm toán (Audit Proof)</div>
-            <div className="av-receipt-hash">{receipt.receiptProofHash}</div>
-          </div>
-        )}
 
         {isConfirmed && receipt.receiptNote && (
           <div>

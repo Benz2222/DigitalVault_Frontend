@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { CheckCircle2, FileCheck2, Search } from 'lucide-react'
-import { getBeneficiaryReceipts } from '../../callapi/beneficiaryApi'
+import {
+  formatCategoryLabel,
+  getBeneficiaryDesignations,
+  getBeneficiaryInheritances,
+} from '../../callapi/beneficiaryApi'
 import ReceiptDetailModal from '../../components/beneficiary/ReceiptDetailModal'
 import Alert from '../../components/common/Alert'
 import DataTable from '../../components/common/DataTable'
@@ -9,10 +13,11 @@ import StatusBadge from '../../components/common/StatusBadge'
 import { translateApiError } from '../../utils/apiErrors'
 import { formatDateTime } from '../../utils/formatters'
 
-/** Trang quản lý biên nhận và xác nhận hoàn tất bàn giao tài sản số cho Người thụ hưởng. */
+/** Trang quản lý biên nhận và xác nhận hoàn tất bàn giao tài sản số (GET /beneficiary/inheritances + POST /receipt). */
 export default function BeneficiaryReceiptsPage() {
   const [items, setItems] = useState([])
-  const [stats, setStats] = useState({ total: 0, pending: 0, confirmed: 0 })
+  const [ownerByVaultId, setOwnerByVaultId] = useState({})
+  const [receiptDetailsByGrant, setReceiptDetailsByGrant] = useState({})
   const [statusFilter, setStatusFilter] = useState('')
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(true)
@@ -24,9 +29,16 @@ export default function BeneficiaryReceiptsPage() {
     if (keepLoading) setLoading(true)
     setError('')
     try {
-      const res = await getBeneficiaryReceipts()
-      setItems(res.items || [])
-      setStats(res.stats || { total: 0, pending: 0, confirmed: 0 })
+      const [inheritRes, designations] = await Promise.all([
+        getBeneficiaryInheritances({ page: 1, pageSize: 100 }),
+        getBeneficiaryDesignations().catch(() => []),
+      ])
+      const owners = {}
+      designations.forEach((d) => {
+        owners[d.vaultId] = d.ownerName
+      })
+      setItems(inheritRes.items || [])
+      setOwnerByVaultId(owners)
     } catch (err) {
       setError(translateApiError(err))
     } finally {
@@ -36,11 +48,18 @@ export default function BeneficiaryReceiptsPage() {
 
   useEffect(() => {
     let active = true
-    getBeneficiaryReceipts()
-      .then((res) => {
+    Promise.all([
+      getBeneficiaryInheritances({ page: 1, pageSize: 100 }),
+      getBeneficiaryDesignations().catch(() => []),
+    ])
+      .then(([inheritRes, designations]) => {
         if (!active) return
-        setItems(res.items || [])
-        setStats(res.stats || { total: 0, pending: 0, confirmed: 0 })
+        const owners = {}
+        designations.forEach((d) => {
+          owners[d.vaultId] = d.ownerName
+        })
+        setItems(inheritRes.items || [])
+        setOwnerByVaultId(owners)
         setError('')
       })
       .catch((err) => {
@@ -55,91 +74,122 @@ export default function BeneficiaryReceiptsPage() {
     }
   }, [])
 
+  const enrichedItems = useMemo(() => {
+    const caseTotal = {}
+    const caseConfirmed = {}
+    items.forEach((it) => {
+      caseTotal[it.caseId] = (caseTotal[it.caseId] || 0) + 1
+      if (it.status === 'Received') caseConfirmed[it.caseId] = (caseConfirmed[it.caseId] || 0) + 1
+    })
+    return items.map((it) => {
+      const saved = receiptDetailsByGrant[it.grantId]
+      const caseCompleted = caseTotal[it.caseId] > 0 && caseConfirmed[it.caseId] === caseTotal[it.caseId]
+      return {
+        ...it,
+        ownerName: ownerByVaultId[it.vaultId] || 'Chủ sở hữu kho di sản',
+        handoverStatus: caseCompleted ? 'Completed' : 'InProgress',
+        receiptId: saved?.receiptId ?? null,
+        receiptNote: saved?.note ?? null,
+      }
+    })
+  }, [items, ownerByVaultId, receiptDetailsByGrant])
+
+  const stats = useMemo(() => ({
+    total: enrichedItems.length,
+    pending: enrichedItems.filter((i) => i.status === 'In_Progress').length,
+    confirmed: enrichedItems.filter((i) => i.status === 'Received').length,
+  }), [enrichedItems])
+
   const filteredItems = useMemo(() => {
     const q = search.trim().toLowerCase()
-    return items.filter((item) => {
-      if (statusFilter && item.grantStatus !== statusFilter) return false
+    return enrichedItems.filter((item) => {
+      if (statusFilter && item.status !== statusFilter) return false
       if (q) {
-        const hay = `${item.receiptCode} ${item.handoverCode} ${item.assetTitle} ${item.vaultName}`.toLowerCase()
+        const hay = `GRT-#${item.grantId} ${item.caseNumber} ${item.assetName} ${item.vaultName}`.toLowerCase()
         if (!hay.includes(q)) return false
       }
       return true
     })
-  }, [items, statusFilter, search])
+  }, [enrichedItems, statusFilter, search])
 
   const handleConfirmed = (res) => {
+    setReceiptDetailsByGrant((prev) => ({
+      ...prev,
+      [res.grantId]: res,
+    }))
     setBanner(
-      res.caseCompleted
-        ? `Đã xác nhận biên nhận ${res.receipt.receiptCode}. Tất cả tài sản thuộc hồ sơ ${res.receipt.handoverCode} đã hoàn tất bàn giao.`
-        : `Đã ghi nhận xác nhận cho biên nhận ${res.receipt.receiptCode}.`,
+      res.requestAutoCompleted
+        ? `Đã xác nhận biên nhận #${res.receiptId} cho "${res.assetName}". Tất cả tài sản trong hồ sơ đã hoàn tất bàn giao.`
+        : `Đã ghi nhận xác nhận biên nhận #${res.receiptId} cho "${res.assetName}".`,
     )
     loadReceipts()
   }
 
   const columns = [
     {
-      key: 'receiptCode',
-      header: 'Mã biên nhận',
+      key: 'grantId',
+      label: 'Mã quyền / Hồ sơ',
       render: (row) => (
         <div>
           <div className="fw-bold" style={{ color: 'var(--av-text)' }}>
-            {row.receiptCode}
+            {row.receiptId ? `BN-#${row.receiptId}` : `GRT-#${row.grantId}`}
           </div>
           <div style={{ fontSize: 12.5, color: 'var(--av-text-faint)' }}>
-            Hồ sơ {row.handoverCode}
+            Hồ sơ {row.caseNumber}
           </div>
         </div>
       ),
     },
     {
-      key: 'assetTitle',
-      header: 'Tài sản số bàn giao',
+      key: 'assetName',
+      label: 'Tài sản số bàn giao',
       render: (row) => (
         <div>
           <div className="fw-semibold" style={{ color: 'var(--av-text)' }}>
-            {row.assetTitle}
+            {row.assetName}
           </div>
           <div style={{ fontSize: 13, color: 'var(--av-text-soft)' }}>
-            {row.vaultName} • {row.sharePercentage}%
+            {row.vaultName} • {formatCategoryLabel(row.category)} • {row.percentage}%
           </div>
         </div>
       ),
     },
     {
-      key: 'grantStatus',
-      header: 'Trạng thái',
-      render: (row) => <StatusBadge status={row.grantStatus} />,
+      key: 'status',
+      label: 'Trạng thái',
+      render: (row) => <StatusBadge status={row.status} />,
     },
     {
       key: 'handoverStatus',
-      header: 'Hồ sơ',
+      label: 'Hồ sơ',
       render: (row) => <StatusBadge status={row.handoverStatus} />,
     },
     {
       key: 'time',
-      header: 'Mốc thời gian',
+      label: 'Mốc thời gian',
       render: (row) => (
         <span style={{ fontSize: 13.5, color: 'var(--av-text-soft)' }}>
-          {row.receiptConfirmedAt
-            ? `Xác nhận ${formatDateTime(row.receiptConfirmedAt)}`
-            : `Mở khóa ${formatDateTime(row.unlockedAt)}`}
+          {row.receivedAt
+            ? `Xác nhận ${formatDateTime(row.receivedAt)}`
+            : row.grantedAt
+              ? `Mở khóa ${formatDateTime(row.grantedAt)}`
+              : '—'}
         </span>
       ),
     },
     {
       key: 'actions',
-      header: 'Thao tác',
-      align: 'right',
+      label: 'Thao tác',
       render: (row) => (
         <button
           type="button"
-          className={row.grantStatus === 'PendingReceipt' ? 'av-btn is-sm' : 'av-ghost-btn is-sm'}
+          className={row.status === 'In_Progress' ? 'av-btn is-sm' : 'av-ghost-btn is-sm'}
           onClick={(e) => {
             e.stopPropagation()
             setSelectedReceipt(row)
           }}
         >
-          {row.grantStatus === 'PendingReceipt' ? (
+          {row.status === 'In_Progress' ? (
             <>
               <CheckCircle2 size={15} aria-hidden="true" />
               <span>Xác nhận nhận</span>
@@ -189,7 +239,7 @@ export default function BeneficiaryReceiptsPage() {
             <input
               type="search"
               className="av-input"
-              placeholder="Tìm mã biên nhận, tài sản, hồ sơ..."
+              placeholder="Tìm mã quyền, tài sản, hồ sơ..."
               aria-label="Tìm kiếm biên nhận"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -202,8 +252,8 @@ export default function BeneficiaryReceiptsPage() {
             onChange={(e) => setStatusFilter(e.target.value)}
           >
             <option value="">Tất cả trạng thái</option>
-            <option value="PendingReceipt">Chờ xác nhận nhận</option>
-            <option value="Confirmed">Đã nhận bàn giao</option>
+            <option value="In_Progress">Chờ xác nhận nhận</option>
+            <option value="Received">Đã nhận bàn giao</option>
           </select>
         </div>
       </div>

@@ -6,6 +6,7 @@ import {
   allocateVault,
   getOwnerVaults,
   getVaultAllocations,
+  removeVaultBeneficiary,
   revokeAllocation,
   updateAllocation,
 } from '../../callapi/ownerBeneficiaryApi'
@@ -319,9 +320,7 @@ export default function OwnerBeneficiariesPage() {
     setConfirmLoading(true)
     setConfirmError('')
     try {
-      await Promise.all(
-        confirmRemoveBen.allocations.map((a) => revokeAllocation(selectedVaultId, a.allocationId)),
-      )
+      await removeVaultBeneficiary(selectedVaultId, confirmRemoveBen.beneficiaryId)
       const now = new Date().toISOString()
       setRevokedHistory((prev) => [
         ...confirmRemoveBen.allocations.map((a) => ({

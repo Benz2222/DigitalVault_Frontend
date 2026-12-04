@@ -1,21 +1,30 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowRight, FileText, KeyRound, Lock, PackageCheck, Search, ShieldCheck } from 'lucide-react'
-import { STEP_UP_UPDATED_EVENT, getBeneficiaryAssets } from '../../callapi/beneficiaryApi'
+import { ArrowRight, Lock, PackageCheck, Search, ShieldCheck } from 'lucide-react'
+import {
+  STEP_UP_UPDATED_EVENT,
+  formatCategoryLabel,
+  getBeneficiaryDesignations,
+  getBeneficiaryInheritances,
+  getStepUpStatus,
+} from '../../callapi/beneficiaryApi'
 import StepUpOtpModal from '../../components/beneficiary/StepUpOtpModal'
 import StepUpStatusBanner from '../../components/beneficiary/StepUpStatusBanner'
 import Alert from '../../components/common/Alert'
 import PageHeader from '../../components/common/PageHeader'
 import StatusBadge from '../../components/common/StatusBadge'
+import { useAuth } from '../../hooks/useAuth'
 import { translateApiError } from '../../utils/apiErrors'
 import { formatDateTime } from '../../utils/formatters'
 
-/** Trang danh sách tài sản số được phân bổ và đã mở khóa bàn giao cho Người thụ hưởng. */
+/** Trang danh sách tài sản số được phân bổ và đã mở khóa bàn giao cho Người thụ hưởng (GET /beneficiary/inheritances). */
 export default function BeneficiaryAssetsPage() {
   const navigate = useNavigate()
+  const { user } = useAuth()
+  const userEmail = user?.email || ''
   const [items, setItems] = useState([])
-  const [stats, setStats] = useState({ total: 0, pendingReceipt: 0, confirmed: 0 })
-  const [stepUp, setStepUp] = useState(null)
+  const [ownerByVaultId, setOwnerByVaultId] = useState({})
+  const [stepUp, setStepUp] = useState(() => getStepUpStatus(userEmail))
   const [statusFilter, setStatusFilter] = useState('')
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(true)
@@ -27,25 +36,39 @@ export default function BeneficiaryAssetsPage() {
     if (keepLoading) setLoading(true)
     setError('')
     try {
-      const res = await getBeneficiaryAssets({ status: statusFilter, search: search.trim() })
-      setItems(res.items || [])
-      setStats(res.stats || { total: 0, pendingReceipt: 0, confirmed: 0 })
-      setStepUp(res.stepUp || null)
+      const [inheritRes, designations] = await Promise.all([
+        getBeneficiaryInheritances({ page: 1, pageSize: 100 }),
+        getBeneficiaryDesignations().catch(() => []),
+      ])
+      const owners = {}
+      designations.forEach((d) => {
+        owners[d.vaultId] = d.ownerName
+      })
+      setItems(inheritRes.items || [])
+      setOwnerByVaultId(owners)
+      setStepUp(getStepUpStatus(userEmail))
     } catch (err) {
       setError(translateApiError(err))
     } finally {
       setLoading(false)
     }
-  }, [statusFilter, search])
+  }, [userEmail])
 
   useEffect(() => {
     let active = true
-    getBeneficiaryAssets({ status: statusFilter, search: search.trim() })
-      .then((res) => {
+    Promise.all([
+      getBeneficiaryInheritances({ page: 1, pageSize: 100 }),
+      getBeneficiaryDesignations().catch(() => []),
+    ])
+      .then(([inheritRes, designations]) => {
         if (!active) return
-        setItems(res.items || [])
-        setStats(res.stats || { total: 0, pendingReceipt: 0, confirmed: 0 })
-        setStepUp(res.stepUp || null)
+        const owners = {}
+        designations.forEach((d) => {
+          owners[d.vaultId] = d.ownerName
+        })
+        setItems(inheritRes.items || [])
+        setOwnerByVaultId(owners)
+        setStepUp(getStepUpStatus(userEmail))
         setError('')
       })
       .catch((err) => {
@@ -58,26 +81,46 @@ export default function BeneficiaryAssetsPage() {
     return () => {
       active = false
     }
-  }, [statusFilter, search])
+  }, [userEmail])
 
   useEffect(() => {
-    const onUpdated = () => loadAssets()
+    const onUpdated = () => setStepUp(getStepUpStatus(userEmail))
     window.addEventListener(STEP_UP_UPDATED_EVENT, onUpdated)
     return () => window.removeEventListener(STEP_UP_UPDATED_EVENT, onUpdated)
-  }, [loadAssets])
+  }, [userEmail])
+
+  const stats = useMemo(() => ({
+    total: items.length,
+    pendingReceipt: items.filter((g) => g.status === 'In_Progress').length,
+    received: items.filter((g) => g.status === 'Received').length,
+  }), [items])
+
+  const filteredItems = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    return items.filter((item) => {
+      if (statusFilter && item.status !== statusFilter) return false
+      if (q) {
+        const ownerName = ownerByVaultId[item.vaultId] || ''
+        const hay = `${item.assetName} ${item.vaultName} ${item.caseNumber} ${ownerName} ${formatCategoryLabel(item.category)}`.toLowerCase()
+        if (!hay.includes(q)) return false
+      }
+      return true
+    })
+  }, [items, statusFilter, search, ownerByVaultId])
 
   const handleOpenGrant = (grantId) => {
-    if (stepUp?.verified) {
+    const currentStepUp = getStepUpStatus(user?.email || '')
+    setStepUp(currentStepUp)
+    if (currentStepUp.verified) {
       navigate(`/beneficiary/assets/${grantId}`)
       return
     }
-    setPendingGrantId(grantId)
+    setPendingGrantId(String(grantId))
     setOtpModalOpen(true)
   }
 
   const handleOtpVerified = (newStatus) => {
     setStepUp(newStatus)
-    loadAssets()
     if (pendingGrantId) {
       const targetId = pendingGrantId
       setPendingGrantId('')
@@ -120,14 +163,14 @@ export default function BeneficiaryAssetsPage() {
         </div>
         <div className="av-stat-card">
           <span className="av-stat-label">Đã nhận bàn giao</span>
-          <strong className="av-stat-value">{stats.confirmed}</strong>
+          <strong className="av-stat-value">{stats.received}</strong>
           <span className="av-stat-sub">Đã lưu biên nhận hoàn tất</span>
         </div>
       </div>
 
       <div className="av-toolbar">
         <div className="av-toolbar-meta">
-          Hiển thị <strong>{items.length}</strong> phần tài sản phù hợp
+          Hiển thị <strong>{filteredItems.length}</strong> phần tài sản phù hợp
         </div>
         <div className="av-toolbar-controls">
           <div className="av-search-wrap">
@@ -148,8 +191,8 @@ export default function BeneficiaryAssetsPage() {
             onChange={(e) => setStatusFilter(e.target.value)}
           >
             <option value="">Tất cả trạng thái</option>
-            <option value="PendingReceipt">Chờ xác nhận nhận</option>
-            <option value="Confirmed">Đã nhận bàn giao</option>
+            <option value="In_Progress">Chờ xác nhận nhận</option>
+            <option value="Received">Đã nhận bàn giao</option>
           </select>
         </div>
       </div>
@@ -171,7 +214,7 @@ export default function BeneficiaryAssetsPage() {
             <div className="av-skeleton-line" />
           </div>
         </div>
-      ) : items.length === 0 ? (
+      ) : filteredItems.length === 0 ? (
         <div className="av-panel av-empty">
           <span className="av-icon-tile">
             <PackageCheck size={22} aria-hidden="true" />
@@ -195,77 +238,65 @@ export default function BeneficiaryAssetsPage() {
         </div>
       ) : (
         <div className="av-ben-grid">
-          {items.map((item) => (
-            <article key={item.id} className="av-ben-card">
-              <div className="av-ben-card-head">
-                <div>
-                  <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--av-text-faint)' }}>
-                    {item.handoverCode} • {item.vaultName}
+          {filteredItems.map((item) => {
+            const ownerName = ownerByVaultId[item.vaultId] || 'Chủ sở hữu kho di sản'
+            return (
+              <article key={item.grantId} className="av-ben-card">
+                <div className="av-ben-card-head">
+                  <div>
+                    <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--av-text-faint)' }}>
+                      {item.caseNumber} • {item.vaultName}
+                    </div>
+                    <h2 className="av-ben-card-title mt-1">{item.assetName}</h2>
                   </div>
-                  <h2 className="av-ben-card-title mt-1">{item.assetTitle}</h2>
+                  <StatusBadge status={item.status} />
                 </div>
-                <StatusBadge status={item.grantStatus} />
-              </div>
 
-              <p className="mb-0" style={{ fontSize: 14, color: 'var(--av-text-soft)', lineHeight: 1.6 }}>
-                {item.summaryNote}
-              </p>
+                <div className="av-ben-card-meta">
+                  <div>
+                    <div className="av-kv-label">Chủ sở hữu</div>
+                    <div className="av-kv-val">{ownerName}</div>
+                  </div>
+                  <div>
+                    <div className="av-kv-label">Tỷ lệ hưởng</div>
+                    <div className="av-kv-val">{item.percentage}%</div>
+                  </div>
+                  <div>
+                    <div className="av-kv-label">Phân loại</div>
+                    <div className="av-kv-val">{formatCategoryLabel(item.category)}</div>
+                  </div>
+                  <div>
+                    <div className="av-kv-label">Ngày mở khóa</div>
+                    <div className="av-kv-val">{item.grantedAt ? formatDateTime(item.grantedAt) : '—'}</div>
+                  </div>
+                </div>
 
-              <div className="av-ben-card-meta">
-                <div>
-                  <div className="av-kv-label">Chủ sở hữu</div>
-                  <div className="av-kv-val">{item.ownerName}</div>
+                <div className="av-ben-card-foot">
+                  <span style={{ fontSize: 13, color: 'var(--av-text-faint)' }}>
+                    Mã quyền: <strong>GRT-#{item.grantId}</strong>
+                  </span>
+                  <button
+                    type="button"
+                    className={stepUp?.verified ? 'av-btn is-sm' : 'av-ghost-btn is-sm'}
+                    onClick={() => handleOpenGrant(item.grantId)}
+                  >
+                    {stepUp?.verified ? (
+                      <>
+                        <ShieldCheck size={15} aria-hidden="true" />
+                        <span>Xem chi tiết tài sản</span>
+                      </>
+                    ) : (
+                      <>
+                        <Lock size={15} aria-hidden="true" />
+                        <span>Xác thực &amp; mở khóa</span>
+                      </>
+                    )}
+                    <ArrowRight size={14} aria-hidden="true" />
+                  </button>
                 </div>
-                <div>
-                  <div className="av-kv-label">Tỷ lệ hưởng</div>
-                  <div className="av-kv-val">{item.sharePercentage}%</div>
-                </div>
-                <div>
-                  <div className="av-kv-label">Phân loại</div>
-                  <div className="av-kv-val">{item.assetType}</div>
-                </div>
-                <div>
-                  <div className="av-kv-label">Ngày mở khóa</div>
-                  <div className="av-kv-val">{formatDateTime(item.unlockedAt)}</div>
-                </div>
-              </div>
-
-              <div className="d-flex flex-wrap gap-3" style={{ fontSize: 13.5, color: 'var(--av-text-soft)' }}>
-                <span className="d-inline-flex align-items-center gap-1">
-                  <KeyRound size={15} aria-hidden="true" />
-                  <span>{item.secretCount} thông tin giải mã</span>
-                </span>
-                <span className="d-inline-flex align-items-center gap-1">
-                  <FileText size={15} aria-hidden="true" />
-                  <span>{item.documentCount} tài liệu đính kèm</span>
-                </span>
-              </div>
-
-              <div className="av-ben-card-foot">
-                <span style={{ fontSize: 13, color: 'var(--av-text-faint)' }}>
-                  Biên nhận: <strong>{item.receiptCode}</strong>
-                </span>
-                <button
-                  type="button"
-                  className={stepUp?.verified ? 'av-btn is-sm' : 'av-ghost-btn is-sm'}
-                  onClick={() => handleOpenGrant(item.id)}
-                >
-                  {stepUp?.verified ? (
-                    <>
-                      <ShieldCheck size={15} aria-hidden="true" />
-                      <span>Xem chi tiết tài sản</span>
-                    </>
-                  ) : (
-                    <>
-                      <Lock size={15} aria-hidden="true" />
-                      <span>Xác thực &amp; mở khóa</span>
-                    </>
-                  )}
-                  <ArrowRight size={14} aria-hidden="true" />
-                </button>
-              </div>
-            </article>
-          ))}
+              </article>
+            )
+          })}
         </div>
       )}
 
@@ -275,7 +306,7 @@ export default function BeneficiaryAssetsPage() {
           setOtpModalOpen(false)
           setPendingGrantId('')
         }}
-        channelHint={stepUp?.channelHint}
+        channelHint={user?.email || stepUp?.channelHint}
         onVerified={handleOtpVerified}
       />
     </div>

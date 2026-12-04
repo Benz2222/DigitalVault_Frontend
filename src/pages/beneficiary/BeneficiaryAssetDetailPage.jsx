@@ -3,7 +3,11 @@ import { Link, useParams } from 'react-router-dom'
 import { CheckCircle2, Eye, FileText, Lock, ShieldAlert } from 'lucide-react'
 import {
   downloadBeneficiaryDocument,
-  getBeneficiaryAssetDetail,
+  formatCategoryLabel,
+  getBeneficiaryDesignations,
+  getBeneficiaryInheritanceDetail,
+  getBeneficiaryInheritanceDocuments,
+  getHandoverCaseTimeline,
   getStepUpStatus,
 } from '../../callapi/beneficiaryApi'
 import AssetSecretViewer from '../../components/beneficiary/AssetSecretViewer'
@@ -15,14 +19,20 @@ import Alert from '../../components/common/Alert'
 import FilePreviewModal from '../../components/common/FilePreviewModal'
 import PageHeader from '../../components/common/PageHeader'
 import StatusBadge from '../../components/common/StatusBadge'
+import { useAuth } from '../../hooks/useAuth'
 import { translateApiError } from '../../utils/apiErrors'
 import { formatDateTime, formatFileSize } from '../../utils/formatters'
 
-/** Trang chi tiết tài sản bàn giao: yêu cầu phiên OTP hợp lệ (BR-25) và bảo vệ quyền sở hữu (BR-24). */
+/** Trang chi tiết tài sản bàn giao: gọi đúng GET /beneficiary/inheritances/{grantId} + /documents + /content theo Swagger BE. */
 export default function BeneficiaryAssetDetailPage() {
   const { grantId } = useParams()
+  const { user } = useAuth()
+  const userEmail = user?.email || ''
   const [grant, setGrant] = useState(null)
-  const [stepUp, setStepUp] = useState(null)
+  const [documents, setDocuments] = useState([])
+  const [timeline, setTimeline] = useState([])
+  const [ownerName, setOwnerName] = useState('')
+  const [stepUp, setStepUp] = useState(() => getStepUpStatus(userEmail))
   const [loading, setLoading] = useState(true)
   const [errorCode, setErrorCode] = useState('')
   const [errorMessage, setErrorMessage] = useState('')
@@ -31,56 +41,80 @@ export default function BeneficiaryAssetDetailPage() {
   const [docLoadingId, setDocLoadingId] = useState('')
   const [docError, setDocError] = useState('')
   const [receiptModalOpen, setReceiptModalOpen] = useState(false)
+  const [confirmedMeta, setConfirmedMeta] = useState(null)
   const [confirmBanner, setConfirmBanner] = useState('')
+
+  const closePreview = () => {
+    if (previewFile?.url && previewFile.url.startsWith('blob:') && typeof URL?.revokeObjectURL === 'function') {
+      URL.revokeObjectURL(previewFile.url)
+    }
+    setPreviewFile(null)
+  }
+
+  const fetchAll = useCallback(async (id) => {
+    const detail = await getBeneficiaryInheritanceDetail(id)
+    const [docs, designations, caseTimeline] = await Promise.all([
+      getBeneficiaryInheritanceDocuments(id).catch(() => []),
+      getBeneficiaryDesignations().catch(() => []),
+      detail?.caseId ? getHandoverCaseTimeline(detail.caseId).catch(() => []) : Promise.resolve([]),
+    ])
+    const matchedVault = designations.find((d) => d.vaultId === detail.vaultId)
+    return {
+      detail,
+      docs,
+      owner: matchedVault?.ownerName || '',
+      caseTimeline,
+    }
+  }, [])
 
   const loadDetail = useCallback(async () => {
     setLoading(true)
     setErrorCode('')
     setErrorMessage('')
     try {
-      const res = await getBeneficiaryAssetDetail(grantId)
-      setGrant(res.grant)
-      setStepUp(res.stepUp)
+      const { detail, docs, owner, caseTimeline } = await fetchAll(grantId)
+      setGrant(detail)
+      setDocuments(docs)
+      setOwnerName(owner)
+      setTimeline(caseTimeline)
+      setStepUp(getStepUpStatus(userEmail))
     } catch (err) {
       setGrant(null)
-      setErrorCode(err?.code || '')
+      setDocuments([])
+      const resolvedCode =
+        err?.code ||
+        (err?.status === 403 ? 'STEP_UP_REQUIRED' : err?.status === 404 ? 'GRANT_NOT_ACCESSIBLE' : '')
+      setErrorCode(resolvedCode)
       setErrorMessage(translateApiError(err))
-      if (err?.code === 'STEP_UP_REQUIRED') {
-        try {
-          const st = await getStepUpStatus()
-          setStepUp(st)
-        } catch {
-          /* bỏ qua lỗi phụ */
-        }
-      }
+      setStepUp(getStepUpStatus(userEmail))
     } finally {
       setLoading(false)
     }
-  }, [grantId])
+  }, [fetchAll, grantId, userEmail])
 
   useEffect(() => {
     let active = true
-    getBeneficiaryAssetDetail(grantId)
-      .then((res) => {
+    fetchAll(grantId)
+      .then(({ detail, docs, owner, caseTimeline }) => {
         if (!active) return
-        setGrant(res.grant)
-        setStepUp(res.stepUp)
+        setGrant(detail)
+        setDocuments(docs)
+        setOwnerName(owner)
+        setTimeline(caseTimeline)
+        setStepUp(getStepUpStatus(userEmail))
         setErrorCode('')
         setErrorMessage('')
       })
-      .catch(async (err) => {
+      .catch((err) => {
         if (!active) return
         setGrant(null)
-        setErrorCode(err?.code || '')
+        setDocuments([])
+        const resolvedCode =
+          err?.code ||
+          (err?.status === 403 ? 'STEP_UP_REQUIRED' : err?.status === 404 ? 'GRANT_NOT_ACCESSIBLE' : '')
+        setErrorCode(resolvedCode)
         setErrorMessage(translateApiError(err))
-        if (err?.code === 'STEP_UP_REQUIRED') {
-          try {
-            const st = await getStepUpStatus()
-            if (active) setStepUp(st)
-          } catch {
-            /* bỏ qua lỗi phụ */
-          }
-        }
+        setStepUp(getStepUpStatus(userEmail))
       })
       .finally(() => {
         if (active) setLoading(false)
@@ -88,25 +122,25 @@ export default function BeneficiaryAssetDetailPage() {
     return () => {
       active = false
     }
-  }, [grantId])
+  }, [fetchAll, grantId, userEmail])
 
   const handleOpenDocument = async (doc) => {
     setDocError('')
-    setDocLoadingId(doc.id)
+    setDocLoadingId(String(doc.id))
     try {
-      const res = await downloadBeneficiaryDocument(grant.id, doc.id)
+      const res = await downloadBeneficiaryDocument(grant.grantId, doc.id, doc)
       setPreviewFile({
-        fileName: res.name,
-        documentType: 'Tài liệu bàn giao bảo mật',
-        mimeType: res.mimeType,
-        fileSize: res.size,
+        fileName: res.fileName,
+        documentType: doc.documentType || 'Tài liệu bàn giao bảo mật',
+        mimeType: res.contentType,
+        fileSize: res.sizeBytes,
         uploadedAt: doc.uploadedAt,
-        url: res.downloadUrl,
+        url: res.url,
         previewText: res.previewText,
       })
     } catch (err) {
       setDocError(translateApiError(err))
-      if (err?.code === 'STEP_UP_REQUIRED') {
+      if (err?.status === 403 || err?.code === 'STEP_UP_REQUIRED') {
         loadDetail()
       }
     } finally {
@@ -115,10 +149,11 @@ export default function BeneficiaryAssetDetailPage() {
   }
 
   const handleReceiptConfirmed = (res) => {
+    setConfirmedMeta(res)
     setConfirmBanner(
-      res.caseCompleted
-        ? `Đã xác nhận biên nhận ${res.receipt.receiptCode}. Toàn bộ hồ sơ ${res.receipt.handoverCode} đã hoàn tất bàn giao.`
-        : `Đã xác nhận biên nhận ${res.receipt.receiptCode} thành công.`,
+      res.requestAutoCompleted
+        ? `Đã xác nhận biên nhận #${res.receiptId}. Toàn bộ hồ sơ ${grant?.caseNumber || ''} đã hoàn tất bàn giao.`
+        : `Đã xác nhận biên nhận #${res.receiptId} thành công.`,
     )
     loadDetail()
   }
@@ -172,14 +207,14 @@ export default function BeneficiaryAssetDetailPage() {
         <StepUpOtpModal
           show={otpModalOpen}
           onHide={() => setOtpModalOpen(false)}
-          channelHint={stepUp?.channelHint}
+          channelHint={user?.email || stepUp?.channelHint}
           onVerified={() => loadDetail()}
         />
       </div>
     )
   }
 
-  if (errorCode === 'GRANT_NOT_ACCESSIBLE' || (!grant && errorMessage)) {
+  if (errorCode === 'GRANT_NOT_ACCESSIBLE' || errorCode === 'NOT_FOUND' || (!grant && errorMessage)) {
     return (
       <div className="av-page">
         <PageHeader title="Không thể truy cập tài sản" backTo="/beneficiary/assets" backLabel="Danh sách tài sản" />
@@ -193,7 +228,7 @@ export default function BeneficiaryAssetDetailPage() {
             <Link to="/beneficiary/assets" className="av-btn is-sm">
               Về danh sách tài sản
             </Link>
-            {errorCode !== 'GRANT_NOT_ACCESSIBLE' && (
+            {errorCode !== 'GRANT_NOT_ACCESSIBLE' && errorCode !== 'NOT_FOUND' && (
               <button type="button" className="av-ghost-btn is-sm" onClick={loadDetail}>
                 Thử lại
               </button>
@@ -205,40 +240,38 @@ export default function BeneficiaryAssetDetailPage() {
   }
 
   const receiptModel = {
-    grantId: grant.id,
-    receiptCode: grant.receiptCode,
-    handoverCode: grant.handoverCode,
-    handoverStatus: grant.handoverStatus,
+    grantId: grant.grantId,
+    assetName: grant.assetName,
+    category: grant.category,
+    percentage: grant.percentage,
     vaultName: grant.vaultName,
-    ownerName: grant.ownerName,
-    assetTitle: grant.assetTitle,
-    assetType: grant.assetType,
-    sharePercentage: grant.sharePercentage,
-    grantStatus: grant.grantStatus,
-    unlockedAt: grant.unlockedAt,
-    receiptConfirmedAt: grant.receiptConfirmedAt,
-    receiptNote: grant.receiptNote,
-    receiptProofHash: grant.receiptProofHash,
+    ownerName: ownerName || 'Chủ sở hữu kho di sản',
+    caseNumber: grant.caseNumber,
+    status: grant.status,
+    grantedAt: grant.grantedAt,
+    receivedAt: confirmedMeta?.confirmedAt || grant.receivedAt,
+    receiptId: confirmedMeta?.receiptId || null,
+    receiptNote: confirmedMeta?.note || null,
   }
+
+  const isPendingReceipt = grant.status === 'In_Progress'
 
   return (
     <div className="av-page">
       <PageHeader
-        title={grant.assetTitle}
-        subtitle={`Thuộc ${grant.vaultName} • Hồ sơ bàn giao ${grant.handoverCode}`}
+        title={grant.assetName}
+        subtitle={`Thuộc ${grant.vaultName} • Hồ sơ bàn giao ${grant.caseNumber}`}
         backTo="/beneficiary/assets"
         backLabel="Danh sách tài sản"
-        badge={<StatusBadge status={grant.grantStatus} />}
+        badge={<StatusBadge status={grant.status} />}
         actions={
           <button
             type="button"
-            className={grant.grantStatus === 'PendingReceipt' ? 'av-btn is-sm' : 'av-ghost-btn is-sm'}
+            className={isPendingReceipt ? 'av-btn is-sm' : 'av-ghost-btn is-sm'}
             onClick={() => setReceiptModalOpen(true)}
           >
             <CheckCircle2 size={16} aria-hidden="true" />
-            <span>
-              {grant.grantStatus === 'PendingReceipt' ? 'Xác nhận đã nhận bàn giao' : 'Xem biên nhận'}
-            </span>
+            <span>{isPendingReceipt ? 'Xác nhận đã nhận bàn giao' : 'Xem biên nhận'}</span>
           </button>
         }
       />
@@ -253,21 +286,27 @@ export default function BeneficiaryAssetDetailPage() {
             <h2 className="av-card-title">Hướng dẫn tiếp nhận từ chủ sở hữu</h2>
             <p className="av-card-sub">Thực hiện lần lượt các bước bên dưới để tiếp nhận an toàn tài sản số được bàn giao.</p>
             <div className="av-instruction-box">
-              {grant.instructions || 'Chủ sở hữu chưa để lại hướng dẫn dạng văn bản cho phần tài sản này.'}
+              {grant.assetHandoverInstructions || 'Chủ sở hữu chưa để lại hướng dẫn riêng cho phần tài sản này.'}
             </div>
+            {grant.vaultHandoverInstructions && (
+              <div className="mt-3">
+                <div className="av-kv-label mb-1">Hướng dẫn chung của kho di sản</div>
+                <div className="av-instruction-box">{grant.vaultHandoverInstructions}</div>
+              </div>
+            )}
           </section>
 
           <section className="av-panel">
             <h2 className="av-card-title">Thông tin giải mã &amp; khóa khôi phục</h2>
             <p className="av-card-sub">Dữ liệu được che mặc định để tránh lộ thông tin xung quanh. Chỉ hiển thị khi cần thao tác.</p>
-            <AssetSecretViewer secrets={grant.secrets} />
+            <AssetSecretViewer secret={grant.secret} />
           </section>
 
           <section className="av-panel">
             <h2 className="av-card-title">Tài liệu bàn giao đính kèm</h2>
             <p className="av-card-sub">Xem trước trực tiếp hoặc tải về lưu trữ cá nhân các chứng từ liên quan.</p>
             {docError && <Alert variant="error">{docError}</Alert>}
-            {!grant.documents?.length ? (
+            {!documents.length ? (
               <div className="av-empty py-4">
                 <p className="mb-0" style={{ fontSize: 14, color: 'var(--av-text-faint)' }}>
                   Không có tệp tài liệu đính kèm trong phần phân bổ này.
@@ -275,27 +314,27 @@ export default function BeneficiaryAssetDetailPage() {
               </div>
             ) : (
               <div className="av-file-list">
-                {grant.documents.map((doc) => (
+                {documents.map((doc) => (
                   <div key={doc.id} className="av-file-row">
                     <div className="av-file-info">
                       <span className="av-file-icon" aria-hidden="true">
                         <FileText size={18} />
                       </span>
                       <div style={{ minWidth: 0 }}>
-                        <div className="av-file-name">{doc.name}</div>
+                        <div className="av-file-name">{doc.fileName}</div>
                         <div className="av-file-meta">
-                          {formatFileSize(doc.size)} • Tải lên {formatDateTime(doc.uploadedAt)}
+                          {formatFileSize(doc.sizeBytes)} • Tải lên {formatDateTime(doc.uploadedAt)}
                         </div>
                       </div>
                     </div>
                     <button
                       type="button"
                       className="av-ghost-btn is-sm"
-                      disabled={docLoadingId === doc.id}
+                      disabled={docLoadingId === String(doc.id)}
                       onClick={() => handleOpenDocument(doc)}
                     >
                       <Eye size={15} aria-hidden="true" />
-                      <span>{docLoadingId === doc.id ? 'Đang mở...' : 'Xem & tải tài liệu'}</span>
+                      <span>{docLoadingId === String(doc.id) ? 'Đang mở...' : 'Xem & tải tài liệu'}</span>
                     </button>
                   </div>
                 ))}
@@ -314,41 +353,50 @@ export default function BeneficiaryAssetDetailPage() {
               </div>
               <div>
                 <div className="av-kv-label">Chủ sở hữu</div>
-                <div className="av-kv-val">{grant.ownerName}</div>
+                <div className="av-kv-val">{ownerName || 'Chủ sở hữu kho di sản'}</div>
+              </div>
+              <div>
+                <div className="av-kv-label">Phân loại</div>
+                <div className="av-kv-val">{formatCategoryLabel(grant.category)}</div>
               </div>
               <div>
                 <div className="av-kv-label">Tỷ lệ thụ hưởng</div>
-                <div className="av-kv-val">{grant.sharePercentage}%</div>
+                <div className="av-kv-val">{grant.percentage}%</div>
               </div>
               <div>
-                <div className="av-kv-label">Mã biên nhận</div>
-                <div className="av-kv-val">{grant.receiptCode}</div>
+                <div className="av-kv-label">Mã hồ sơ</div>
+                <div className="av-kv-val">{grant.caseNumber}</div>
               </div>
               <div>
-                <div className="av-kv-label">Người thi hành</div>
-                <div className="av-kv-val">{grant.executorName}</div>
-              </div>
-              <div>
-                <div className="av-kv-label">Người thẩm định</div>
-                <div className="av-kv-val">{grant.verifierName}</div>
+                <div className="av-kv-label">Mã quyền tiếp nhận</div>
+                <div className="av-kv-val">GRT-#{grant.grantId}</div>
               </div>
               <div>
                 <div className="av-kv-label">Mở khóa lúc</div>
-                <div className="av-kv-val">{formatDateTime(grant.unlockedAt)}</div>
+                <div className="av-kv-val">{grant.grantedAt ? formatDateTime(grant.grantedAt) : '—'}</div>
               </div>
               <div>
-                <div className="av-kv-label">Trạng thái hồ sơ</div>
+                <div className="av-kv-label">Trạng thái</div>
                 <div className="mt-1">
-                  <StatusBadge status={grant.handoverStatus} />
+                  <StatusBadge status={grant.status} />
                 </div>
               </div>
             </div>
+            {grant.description && (
+              <div className="mt-3 pt-3" style={{ borderTop: '1px solid var(--av-border)' }}>
+                <div className="av-kv-label mb-1">Mô tả tài sản</div>
+                <div style={{ fontSize: 14, color: 'var(--av-text-soft)', lineHeight: 1.6 }}>{grant.description}</div>
+              </div>
+            )}
           </section>
 
           <section className="av-panel">
             <h2 className="av-card-title">Tiến trình bàn giao</h2>
             <p className="av-card-sub mb-0">Lịch sử mở khóa từ lúc kích hoạt đến khi xác nhận biên nhận.</p>
-            <InheritanceProgressTimeline handoverStatus={grant.handoverStatus} timeline={grant.timeline} />
+            <InheritanceProgressTimeline
+              handoverStatus={grant.status === 'Received' ? 'Completed' : 'In_Progress'}
+              timeline={timeline}
+            />
           </section>
         </aside>
       </div>
@@ -356,7 +404,7 @@ export default function BeneficiaryAssetDetailPage() {
       <StepUpOtpModal
         show={otpModalOpen}
         onHide={() => setOtpModalOpen(false)}
-        channelHint={stepUp?.channelHint}
+        channelHint={user?.email || stepUp?.channelHint}
         onVerified={(status) => {
           setStepUp(status)
           loadDetail()
@@ -365,7 +413,7 @@ export default function BeneficiaryAssetDetailPage() {
 
       <FilePreviewModal
         show={!!previewFile}
-        onHide={() => setPreviewFile(null)}
+        onHide={closePreview}
         file={previewFile}
       />
 

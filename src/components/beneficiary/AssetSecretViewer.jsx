@@ -1,8 +1,29 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Check, Copy, Eye, EyeOff, KeyRound } from 'lucide-react'
 
-/** Hiển thị danh sách thông tin bí mật được bàn giao kèm nút ẩn/hiện và sao chép an toàn. */
-export default function AssetSecretViewer({ secrets = [] }) {
+function normalizeSecretEntries(secret, secrets) {
+  if (Array.isArray(secrets) && secrets.length > 0) {
+    return secrets.map((s, idx) => ({
+      id: s.id || `secret-${idx}`,
+      label: s.label || `Thông tin #${idx + 1}`,
+      value: String(s.value ?? ''),
+      hint: s.hint || '',
+    }))
+  }
+  if (secret && typeof secret === 'object' && !Array.isArray(secret)) {
+    return Object.entries(secret).map(([key, val], idx) => ({
+      id: `secret-key-${idx}`,
+      label: key,
+      value: val == null ? '' : typeof val === 'string' ? val : JSON.stringify(val),
+      hint: '',
+    }))
+  }
+  return []
+}
+
+/** Hiển thị danh sách thông tin giải mã (hỗ trợ cả object `secret` từ Swagger BE và mảng). */
+export default function AssetSecretViewer({ secret = null, secrets = [] }) {
+  const entries = useMemo(() => normalizeSecretEntries(secret, secrets), [secret, secrets])
   const [revealedIds, setRevealedIds] = useState(() => new Set())
   const [copiedId, setCopiedId] = useState('')
 
@@ -15,21 +36,21 @@ export default function AssetSecretViewer({ secrets = [] }) {
     })
   }
 
-  const handleCopy = async (secret) => {
+  const handleCopy = async (item) => {
     try {
       if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(secret.value || '')
+        await navigator.clipboard.writeText(item.value || '')
       }
-      setCopiedId(secret.id)
+      setCopiedId(item.id)
       window.setTimeout(() => {
-        setCopiedId((cur) => (cur === secret.id ? '' : cur))
+        setCopiedId((cur) => (cur === item.id ? '' : cur))
       }, 2000)
     } catch {
       /* trình duyệt không hỗ trợ clipboard */
     }
   }
 
-  if (!secrets.length) {
+  if (!entries.length) {
     return (
       <div className="av-empty py-4">
         <p className="mb-0" style={{ fontSize: 14, color: 'var(--av-text-faint)' }}>
@@ -41,23 +62,23 @@ export default function AssetSecretViewer({ secrets = [] }) {
 
   return (
     <div className="d-flex flex-column gap-3">
-      {secrets.map((secret) => {
-        const revealed = revealedIds.has(secret.id)
-        const copied = copiedId === secret.id
+      {entries.map((item) => {
+        const revealed = revealedIds.has(item.id)
+        const copied = copiedId === item.id
         return (
-          <div key={secret.id} className="av-secret-card">
+          <div key={item.id} className="av-secret-card">
             <div className="av-secret-head">
               <div className="d-flex align-items-center gap-2">
                 <KeyRound size={16} style={{ color: 'var(--av-text)' }} aria-hidden="true" />
                 <span className="fw-semibold" style={{ fontSize: 15, color: 'var(--av-text)' }}>
-                  {secret.label}
+                  {item.label}
                 </span>
               </div>
               <div className="d-flex align-items-center gap-2">
                 <button
                   type="button"
                   className="av-ghost-btn is-sm"
-                  onClick={() => toggleReveal(secret.id)}
+                  onClick={() => toggleReveal(item.id)}
                 >
                   {revealed ? <EyeOff size={15} aria-hidden="true" /> : <Eye size={15} aria-hidden="true" />}
                   <span>{revealed ? 'Ẩn thông tin' : 'Hiện thông tin'}</span>
@@ -65,7 +86,7 @@ export default function AssetSecretViewer({ secrets = [] }) {
                 <button
                   type="button"
                   className="av-ghost-btn is-sm"
-                  onClick={() => handleCopy(secret)}
+                  onClick={() => handleCopy(item)}
                 >
                   {copied ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
                   <span>{copied ? 'Đã sao chép' : 'Sao chép'}</span>
@@ -74,12 +95,12 @@ export default function AssetSecretViewer({ secrets = [] }) {
             </div>
 
             <div className={`av-secret-value ${revealed ? '' : 'av-secret-masked'}`}>
-              {revealed ? secret.value : '••••••••••••••••••••••••••••'}
+              {revealed ? item.value : '••••••••••••••••••••••••••••'}
             </div>
 
-            {secret.hint && (
+            {item.hint && (
               <div style={{ fontSize: 13, color: 'var(--av-text-soft)' }}>
-                Lưu ý: {secret.hint}
+                Lưu ý: {item.hint}
               </div>
             )}
           </div>

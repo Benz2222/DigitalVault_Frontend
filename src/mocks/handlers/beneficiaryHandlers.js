@@ -1,16 +1,16 @@
 import { http, HttpResponse } from 'msw'
-import { DEMO_OTP, db, persist, randomId } from '../db'
+import { DEMO_OTP, db, persist } from '../db'
 import { userFromRequest } from '../helpers'
 
 const API = '*/api/v1/beneficiary'
+const TIMELINE_API = '*/api/v1/handover-cases/:caseId/timeline'
+const STEP_UP_TTL_MS = 15 * 60 * 1000
+const CHALLENGE_TTL_MS = 5 * 60 * 1000
+const RELEASED_GRANT_STATUSES = new Set(['In_Progress', 'Received'])
 
 function jsonError(status, message, code) {
   return HttpResponse.json(code ? { message, code } : { message }, { status })
 }
-const STEP_UP_TTL_MS = 15 * 60 * 1000
-const CHALLENGE_TTL_MS = 5 * 60 * 1000
-
-const RELEASED_HANDOVER_STATUSES = new Set(['InProgress', 'Completed'])
 
 function activeStepUpSession(userId) {
   const session = db().stepUpSessions?.[userId]
@@ -23,16 +23,6 @@ function activeStepUpSession(userId) {
   return session
 }
 
-function stepUpPayload(user, session) {
-  return {
-    verified: !!session,
-    verifiedAt: session ? new Date(session.verifiedAt).toISOString() : null,
-    expiresAt: session ? new Date(session.expiresAt).toISOString() : null,
-    remainingSeconds: session ? Math.max(0, Math.floor((session.expiresAt - Date.now()) / 1000)) : 0,
-    channelHint: user?.email || 'Email đã đăng ký',
-  }
-}
-
 function requireBeneficiaryUser(request) {
   const user = userFromRequest(request)
   if (!user) return { error: jsonError(401, 'Chưa đăng nhập', 'UNAUTHENTICATED') }
@@ -42,55 +32,68 @@ function requireBeneficiaryUser(request) {
   return { user }
 }
 
-/** BR-24: chỉ hiển thị và trả về quyền tiếp nhận thuộc về người thụ hưởng hiện tại và hồ sơ đã mở khóa (InProgress/Completed). */
+/** BR-24: chỉ trả các grant thuộc người thụ hưởng hiện tại và đã mở khóa (In_Progress / Received). */
 function ownedReleasedGrants(userId) {
   return (db().beneficiaryGrants || []).filter(
-    (g) => g.beneficiaryUserId === userId && RELEASED_HANDOVER_STATUSES.has(g.handoverStatus),
+    (g) => g.beneficiaryUserId === userId && RELEASED_GRANT_STATUSES.has(g.status),
   )
 }
 
-function toListSummary(grant) {
+function toInheritanceSummaryDto(grant) {
   return {
-    id: grant.id,
+    grantId: grant.grantId,
+    assetId: grant.assetId,
+    assetName: grant.assetName,
+    category: grant.category,
+    percentage: grant.percentage,
     vaultId: grant.vaultId,
     vaultName: grant.vaultName,
-    ownerName: grant.ownerName,
-    handoverCode: grant.handoverCode,
-    handoverStatus: grant.handoverStatus,
-    grantStatus: grant.grantStatus,
-    assetTitle: grant.assetTitle,
-    assetType: grant.assetType,
-    sharePercentage: grant.sharePercentage,
-    summaryNote: grant.summaryNote,
-    unlockedAt: grant.unlockedAt,
-    receiptCode: grant.receiptCode,
-    receiptConfirmedAt: grant.receiptConfirmedAt,
-    documentCount: grant.documents?.length || 0,
-    secretCount: grant.secrets?.length || 0,
+    caseId: grant.caseId,
+    caseNumber: grant.caseNumber,
+    status: grant.status,
+    grantedAt: grant.grantedAt,
+    receivedAt: grant.receivedAt,
+  }
+}
+
+function toDocumentDto(doc) {
+  return {
+    id: doc.id,
+    assetId: doc.assetId,
+    fileName: doc.fileName,
+    documentType: doc.documentType,
+    contentType: doc.contentType,
+    sizeBytes: doc.sizeBytes,
+    sha256: doc.sha256,
+    uploadedAt: doc.uploadedAt,
   }
 }
 
 function syncCaseCompletionAndNotification(grant, user) {
   const allGrants = db().beneficiaryGrants || []
   const siblings = allGrants.filter(
-    (item) => item.handoverCode === grant.handoverCode && item.beneficiaryUserId === user.id,
+    (item) => item.caseId === grant.caseId && item.beneficiaryUserId === user.id && RELEASED_GRANT_STATUSES.has(item.status),
   )
-  const caseCompleted = siblings.length > 0 && siblings.every((item) => item.grantStatus === 'Confirmed')
-  const nowIso = grant.receiptConfirmedAt || new Date().toISOString()
+  const requestAutoCompleted = siblings.length > 0 && siblings.every((item) => item.status === 'Received')
+  const nowIso = grant.receivedAt || new Date().toISOString()
 
-  if (caseCompleted) {
+  if (requestAutoCompleted) {
     siblings.forEach((item) => {
-      item.handoverStatus = 'Completed'
-      const hasCompletedStep = item.timeline?.some((t) => t.stage === 'Completed')
+      item.requestStatus = 'Completed'
+      item.vaultStatus = 'Closed'
+      const hasCompletedStep = item.timeline?.some((t) => t.toStatus === 'Completed')
       if (!hasCompletedStep) {
         item.timeline = [
           ...(item.timeline || []),
           {
-            stage: 'Completed',
-            title: 'Hoàn tất bàn giao toàn bộ hồ sơ',
-            at: nowIso,
-            actor: `${user.fullName} (Người thụ hưởng)`,
-            note: `Tất cả tài sản thuộc hồ sơ ${grant.handoverCode} đã được xác nhận nhận bàn giao.`,
+            historyId: Date.now(),
+            fromStatus: 'In_Progress',
+            toStatus: 'Completed',
+            action: 'Completed',
+            actorRole: 'Beneficiary',
+            actorName: user.fullName,
+            reason: `Tất cả tài sản thuộc hồ sơ ${grant.caseNumber} đã được xác nhận nhận bàn giao.`,
+            occurredAt: nowIso,
           },
         ]
       }
@@ -99,16 +102,18 @@ function syncCaseCompletionAndNotification(grant, user) {
     grant.timeline = [
       ...(grant.timeline || []),
       {
-        stage: 'Confirmed',
-        title: `Đã xác nhận biên nhận ${grant.receiptCode}`,
-        at: nowIso,
-        actor: `${user.fullName} (Người thụ hưởng)`,
-        note: grant.receiptNote || 'Người thụ hưởng đã xác nhận tiếp nhận tài sản.',
+        historyId: Date.now(),
+        fromStatus: 'In_Progress',
+        toStatus: 'In_Progress',
+        action: 'ReceiptConfirmed',
+        actorRole: 'Beneficiary',
+        actorName: user.fullName,
+        reason: grant.receiptNote || `Đã xác nhận nhận bàn giao tài sản ${grant.assetName}.`,
+        occurredAt: nowIso,
       },
     ]
   }
 
-  // Đánh dấu thông báo nhắc xác nhận biên nhận tương ứng nếu có
   const notifs = db().notifications || []
   notifs.forEach((n) => {
     if (n.role === 'Beneficiary' && n.referenceCode === grant.receiptCode && !n.isRead) {
@@ -117,21 +122,17 @@ function syncCaseCompletionAndNotification(grant, user) {
     }
   })
 
-  return caseCompleted
+  return requestAutoCompleted
 }
 
-export const beneficiaryHandlers = [
-  http.get(`${API}/step-up/status`, ({ request }) => {
-    const auth = requireBeneficiaryUser(request)
-    if (auth.error) return auth.error
-    const session = activeStepUpSession(auth.user.id)
-    return HttpResponse.json(stepUpPayload(auth.user, session))
-  }),
+let nextChallengeId = 1000
+let nextReceiptId = 200
 
+export const beneficiaryHandlers = [
   http.post(`${API}/step-up/request`, ({ request }) => {
     const auth = requireBeneficiaryUser(request)
     if (auth.error) return auth.error
-    const challengeId = `su-${randomId(10)}`
+    const challengeId = ++nextChallengeId
     const expiresAt = Date.now() + CHALLENGE_TTL_MS
     db().stepUpChallenges = db().stepUpChallenges || {}
     db().stepUpChallenges[auth.user.id] = { challengeId, expiresAt }
@@ -139,8 +140,6 @@ export const beneficiaryHandlers = [
     return HttpResponse.json({
       challengeId,
       expiresAt: new Date(expiresAt).toISOString(),
-      channelHint: auth.user.email,
-      message: 'Mã xác thực OTP đã được gửi tới email đã đăng ký.',
     })
   }),
 
@@ -149,11 +148,11 @@ export const beneficiaryHandlers = [
     if (auth.error) return auth.error
     const body = await request.json().catch(() => ({}))
     const challenge = db().stepUpChallenges?.[auth.user.id]
-    if (!challenge || challenge.challengeId !== body.challengeId || Date.now() >= challenge.expiresAt) {
+    if (!challenge || Number(challenge.challengeId) !== Number(body.challengeId) || Date.now() >= challenge.expiresAt) {
       return jsonError(400, 'Phiên gửi mã OTP đã hết hạn hoặc không hợp lệ. Vui lòng gửi lại mã mới.', 'INVALID_OTP')
     }
-    if ((body.code || '').trim() !== DEMO_OTP) {
-      return jsonError(400, 'Mã xác thực OTP không đúng. Vui lòng kiểm tra và thử lại.', 'INVALID_OTP')
+    if (String(body.code || '').trim() !== DEMO_OTP) {
+      return jsonError(400, 'Mã xác nhận không đúng hoặc đã hết hạn.', 'INVALID_OTP')
     }
 
     delete db().stepUpChallenges[auth.user.id]
@@ -162,44 +161,57 @@ export const beneficiaryHandlers = [
     db().stepUpSessions = db().stepUpSessions || {}
     db().stepUpSessions[auth.user.id] = { verifiedAt, expiresAt }
     persist()
-    return HttpResponse.json(stepUpPayload(auth.user, db().stepUpSessions[auth.user.id]))
+    return HttpResponse.json({
+      validUntil: new Date(expiresAt).toISOString(),
+    })
   }),
 
-  http.get(`${API}/assets`, ({ request }) => {
+  http.get(`${API}/designations`, ({ request }) => {
+    const auth = requireBeneficiaryUser(request)
+    if (auth.error) return auth.error
+
+    const map = new Map()
+    ;(db().beneficiaryGrants || [])
+      .filter((g) => g.beneficiaryUserId === auth.user.id)
+      .forEach((g) => {
+        if (!map.has(g.vaultId)) {
+          map.set(g.vaultId, {
+            vaultId: g.vaultId,
+            vaultName: g.vaultName,
+            ownerName: g.ownerName,
+            status: g.vaultStatus || 'Active',
+          })
+        }
+      })
+
+    return HttpResponse.json(Array.from(map.values()))
+  }),
+
+  http.get(`${API}/inheritances`, ({ request }) => {
     const auth = requireBeneficiaryUser(request)
     if (auth.error) return auth.error
 
     const url = new URL(request.url)
-    const status = (url.searchParams.get('status') || '').trim()
-    const search = (url.searchParams.get('search') || '').trim().toLowerCase()
+    const page = Math.max(1, Number(url.searchParams.get('Page') || url.searchParams.get('page') || 1))
+    const pageSize = Math.max(1, Math.min(100, Number(url.searchParams.get('PageSize') || url.searchParams.get('pageSize') || 20)))
 
     const allOwned = ownedReleasedGrants(auth.user.id)
-    const filtered = allOwned.filter((g) => {
-      if (status && g.grantStatus !== status) return false
-      if (search) {
-        const hay = `${g.assetTitle} ${g.vaultName} ${g.handoverCode} ${g.ownerName} ${g.receiptCode}`.toLowerCase()
-        if (!hay.includes(search)) return false
-      }
-      return true
-    })
+    const start = (page - 1) * pageSize
+    const items = allOwned.slice(start, start + pageSize).map(toInheritanceSummaryDto)
 
-    const session = activeStepUpSession(auth.user.id)
     return HttpResponse.json({
-      items: filtered.map(toListSummary),
-      stepUp: stepUpPayload(auth.user, session),
-      stats: {
-        total: allOwned.length,
-        pendingReceipt: allOwned.filter((g) => g.grantStatus === 'PendingReceipt').length,
-        confirmed: allOwned.filter((g) => g.grantStatus === 'Confirmed').length,
-      },
+      items,
+      page,
+      pageSize,
+      totalCount: allOwned.length,
     })
   }),
 
-  http.get(`${API}/assets/:grantId`, ({ request, params }) => {
+  http.get(`${API}/inheritances/:grantId`, ({ request, params }) => {
     const auth = requireBeneficiaryUser(request)
     if (auth.error) return auth.error
 
-    const grant = ownedReleasedGrants(auth.user.id).find((g) => g.id === params.grantId)
+    const grant = ownedReleasedGrants(auth.user.id).find((g) => String(g.grantId) === String(params.grantId))
     if (!grant) {
       return jsonError(
         404,
@@ -212,38 +224,42 @@ export const beneficiaryHandlers = [
     if (!session) {
       return jsonError(
         403,
-        'Cần hoàn tất xác thực danh tính OTP trước khi xem thông tin giải mã và tài liệu bàn giao.',
+        'Phiên xác thực bổ sung chưa kích hoạt hoặc đã hết hạn. Vui lòng xác thực OTP để tiếp tục.',
         'STEP_UP_REQUIRED',
       )
     }
 
     return HttpResponse.json({
-      grant: {
-        ...toListSummary(grant),
-        executorName: grant.executorName,
-        verifierName: grant.verifierName,
-        instructions: grant.instructions,
-        receiptNote: grant.receiptNote,
-        receiptProofHash: grant.receiptProofHash,
-        secrets: grant.secrets,
-        documents: (grant.documents || []).map((d) => ({
-          id: d.id,
-          name: d.name,
-          mimeType: d.mimeType,
-          size: d.size,
-          uploadedAt: d.uploadedAt,
-        })),
-        timeline: grant.timeline,
-      },
-      stepUp: stepUpPayload(auth.user, session),
+      ...toInheritanceSummaryDto(grant),
+      description: grant.description ?? null,
+      secret: grant.secret || {},
+      assetHandoverInstructions: grant.assetHandoverInstructions ?? null,
+      vaultHandoverInstructions: grant.vaultHandoverInstructions ?? null,
     })
   }),
 
-  http.get(`${API}/assets/:grantId/documents/:docId/download`, ({ request, params }) => {
+  http.get(`${API}/inheritances/:grantId/documents`, ({ request, params }) => {
     const auth = requireBeneficiaryUser(request)
     if (auth.error) return auth.error
 
-    const grant = ownedReleasedGrants(auth.user.id).find((g) => g.id === params.grantId)
+    const grant = ownedReleasedGrants(auth.user.id).find((g) => String(g.grantId) === String(params.grantId))
+    if (!grant) {
+      return jsonError(404, 'Không tìm thấy tài sản bàn giao thuộc quyền của bạn.', 'GRANT_NOT_ACCESSIBLE')
+    }
+
+    const session = activeStepUpSession(auth.user.id)
+    if (!session) {
+      return jsonError(403, 'Cần xác thực OTP trước khi xem danh sách tài liệu bàn giao.', 'STEP_UP_REQUIRED')
+    }
+
+    return HttpResponse.json((grant.documents || []).map(toDocumentDto))
+  }),
+
+  http.get(`${API}/inheritances/:grantId/documents/:documentId/content`, ({ request, params }) => {
+    const auth = requireBeneficiaryUser(request)
+    if (auth.error) return auth.error
+
+    const grant = ownedReleasedGrants(auth.user.id).find((g) => String(g.grantId) === String(params.grantId))
     if (!grant) {
       return jsonError(404, 'Không tìm thấy tài liệu trong danh sách quyền tiếp nhận của bạn.', 'GRANT_NOT_ACCESSIBLE')
     }
@@ -253,140 +269,62 @@ export const beneficiaryHandlers = [
       return jsonError(403, 'Phiên xác thực OTP đã hết hạn. Vui lòng xác thực lại để tải tài liệu.', 'STEP_UP_REQUIRED')
     }
 
-    const doc = (grant.documents || []).find((d) => d.id === params.docId)
+    const doc = (grant.documents || []).find((d) => String(d.id) === String(params.documentId))
     if (!doc) {
-      return jsonError(404, 'Không tìm thấy tệp tài liệu yêu cầu.')
+      return jsonError(404, 'Không tìm thấy tệp tài liệu yêu cầu.', 'NOT_FOUND')
     }
 
-    const downloadUrl =
-      doc.previewUrl ||
-      `data:${doc.mimeType || 'text/plain'};charset=utf-8,${encodeURIComponent(doc.previewText || '')}`
-
-    return HttpResponse.json({
-      id: doc.id,
-      name: doc.name,
-      mimeType: doc.mimeType,
-      size: doc.size,
-      previewText: doc.previewText || '',
-      downloadUrl,
-    })
-  }),
-
-  http.get(`${API}/handovers/status`, ({ request }) => {
-    const auth = requireBeneficiaryUser(request)
-    if (auth.error) return auth.error
-
-    const grants = ownedReleasedGrants(auth.user.id)
-    const map = new Map()
-
-    grants.forEach((g) => {
-      if (!map.has(g.handoverCode)) {
-        map.set(g.handoverCode, {
-          handoverCode: g.handoverCode,
-          vaultName: g.vaultName,
-          ownerName: g.ownerName,
-          executorName: g.executorName,
-          verifierName: g.verifierName,
-          handoverStatus: g.handoverStatus,
-          unlockedAt: g.unlockedAt,
-          timeline: g.timeline || [],
-          grants: [],
-        })
-      }
-      map.get(g.handoverCode).grants.push({
-        id: g.id,
-        assetTitle: g.assetTitle,
-        sharePercentage: g.sharePercentage,
-        grantStatus: g.grantStatus,
-        receiptCode: g.receiptCode,
-        receiptConfirmedAt: g.receiptConfirmedAt,
-      })
-    })
-
-    const cases = Array.from(map.values()).map((c) => {
-      const confirmedCount = c.grants.filter((g) => g.grantStatus === 'Confirmed').length
-      return {
-        ...c,
-        totalGrants: c.grants.length,
-        confirmedGrants: confirmedCount,
-      }
-    })
-
-    return HttpResponse.json({ cases })
-  }),
-
-  http.get(`${API}/receipts`, ({ request }) => {
-    const auth = requireBeneficiaryUser(request)
-    if (auth.error) return auth.error
-
-    const grants = ownedReleasedGrants(auth.user.id)
-    const items = grants.map((g) => ({
-      grantId: g.id,
-      receiptCode: g.receiptCode,
-      handoverCode: g.handoverCode,
-      handoverStatus: g.handoverStatus,
-      vaultName: g.vaultName,
-      ownerName: g.ownerName,
-      assetTitle: g.assetTitle,
-      assetType: g.assetType,
-      sharePercentage: g.sharePercentage,
-      grantStatus: g.grantStatus,
-      unlockedAt: g.unlockedAt,
-      receiptConfirmedAt: g.receiptConfirmedAt,
-      receiptNote: g.receiptNote || '',
-      receiptProofHash: g.receiptProofHash || null,
-    }))
-
-    return HttpResponse.json({
-      items,
-      stats: {
-        total: items.length,
-        pending: items.filter((i) => i.grantStatus === 'PendingReceipt').length,
-        confirmed: items.filter((i) => i.grantStatus === 'Confirmed').length,
+    const body = doc.contentText || ''
+    return new HttpResponse(body, {
+      status: 200,
+      headers: {
+        'Content-Type': doc.contentType || 'text/plain; charset=utf-8',
+        'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(doc.fileName)}`,
       },
     })
   }),
 
-  http.post(`${API}/receipts/:grantId/confirm`, async ({ request, params }) => {
+  http.post(`${API}/inheritances/:grantId/receipt`, async ({ request, params }) => {
     const auth = requireBeneficiaryUser(request)
     if (auth.error) return auth.error
 
-    const grant = ownedReleasedGrants(auth.user.id).find((g) => g.id === params.grantId)
+    const grant = ownedReleasedGrants(auth.user.id).find((g) => String(g.grantId) === String(params.grantId))
     if (!grant) {
       return jsonError(404, 'Không tìm thấy biên nhận bàn giao thuộc quyền của bạn.', 'GRANT_NOT_ACCESSIBLE')
     }
-    if (grant.grantStatus === 'Confirmed') {
+    if (grant.status === 'Received') {
       return jsonError(409, 'Biên nhận này đã được xác nhận trước đó.', 'RECEIPT_ALREADY_CONFIRMED')
     }
 
     const body = await request.json().catch(() => ({}))
     const nowIso = new Date().toISOString()
-    grant.grantStatus = 'Confirmed'
-    grant.receiptConfirmedAt = nowIso
-    grant.receiptNote = (body.note || '').trim()
-    grant.receiptProofHash = `sha256:${randomId(64)}`
+    grant.status = 'Received'
+    grant.receivedAt = nowIso
+    grant.receiptId = ++nextReceiptId
+    grant.receiptNote = (body?.note || '').trim() || null
 
-    const caseCompleted = syncCaseCompletionAndNotification(grant, auth.user)
+    const requestAutoCompleted = syncCaseCompletionAndNotification(grant, auth.user)
     persist()
 
     return HttpResponse.json({
-      receipt: {
-        grantId: grant.id,
-        receiptCode: grant.receiptCode,
-        handoverCode: grant.handoverCode,
-        handoverStatus: grant.handoverStatus,
-        vaultName: grant.vaultName,
-        ownerName: grant.ownerName,
-        assetTitle: grant.assetTitle,
-        assetType: grant.assetType,
-        sharePercentage: grant.sharePercentage,
-        grantStatus: grant.grantStatus,
-        unlockedAt: grant.unlockedAt,
-        receiptConfirmedAt: grant.receiptConfirmedAt,
-        receiptNote: grant.receiptNote,
-        receiptProofHash: grant.receiptProofHash,
-      },
-      caseCompleted,
+      receiptId: grant.receiptId,
+      grantId: grant.grantId,
+      requestId: grant.caseId,
+      assetId: grant.assetId,
+      assetName: grant.assetName,
+      grantStatus: grant.status,
+      requestStatus: grant.requestStatus,
+      requestAutoCompleted,
+      note: grant.receiptNote,
+      confirmedAt: nowIso,
     })
+  }),
+
+  http.get(TIMELINE_API, ({ request, params }) => {
+    const user = userFromRequest(request)
+    if (!user || !user.roles?.includes('Beneficiary')) return undefined
+    const grant = ownedReleasedGrants(user.id).find((g) => String(g.caseId) === String(params.caseId))
+    if (!grant) return undefined
+    return HttpResponse.json(grant.timeline || [])
   }),
 ]

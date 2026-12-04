@@ -53,6 +53,7 @@ export default function StepUpOtpModal({ show, onHide, channelHint = '', onVerif
       const status = await verifyStepUpOtp({
         challengeId: challenge.challengeId,
         code: code.trim(),
+        channelHint,
       })
       onVerified?.(status)
       handleClose()
