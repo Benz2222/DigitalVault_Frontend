@@ -66,6 +66,7 @@ export const PORTALS = {
           { path: 'approved', label: 'Đã duyệt', icon: CircleCheck },
           { path: 'additional-requests', label: 'Yêu cầu bổ sung', icon: ScrollText },
           { path: 'rejected', label: 'Hồ sơ bị từ chối', icon: FileX },
+          { path: 'history', label: 'Lịch sử thẩm định', icon: History },
           { path: 'notifications', label: 'Thông báo', icon: Bell },
         ],
       },

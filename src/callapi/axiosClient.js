@@ -1,5 +1,5 @@
 import axios from 'axios'
-import { clearSession, getAccessToken, getRefreshToken, saveTokens } from '../utils/tokenStorage'
+import { clearSession, getAccessToken, getRefreshToken, getSessionRevision, saveTokens } from '../utils/tokenStorage'
 
 // BE thật: https://digitalvault-api-latest-1.onrender.com (swagger /api/v1). FE luôn gọi đường dẫn tương đối,
 // dev đi qua proxy của Vite, Vercel đi qua rewrite trong vercel.json → không vướng CORS.
@@ -51,6 +51,7 @@ const NO_REFRESH = /\/auth\/(login|register|verify-email|resend-verification|ref
 const axiosClient = axios.create({ baseURL: API_BASE_URL, timeout: 30000 })
 
 axiosClient.interceptors.request.use((config) => {
+  config._sessionRevision = getSessionRevision()
   const token = getAccessToken()
   if (token && !config.headers.Authorization) config.headers.Authorization = `Bearer ${token}`
   return config
@@ -62,16 +63,22 @@ let refreshPromise = null
 /** POST /auth/refresh { refreshToken } → TokenResponse */
 export function refreshAccessToken() {
   const refreshToken = getRefreshToken()
+  const revision = getSessionRevision()
   if (!refreshToken) return Promise.reject(new ApiError(401, ''))
-  if (!refreshPromise) {
-    refreshPromise = axios
+  if (!refreshPromise || refreshPromise.revision !== revision) {
+    const entry = { revision }
+    entry.promise = axios
       .post(`${API_BASE_URL}/auth/refresh`, { refreshToken }, { timeout: 30000 })
-      .then((res) => saveTokens(res.data))
-      .finally(() => {
-        refreshPromise = null
+      .then((res) => {
+        if (getSessionRevision() !== revision || getRefreshToken() !== refreshToken) throw new ApiError(401, 'Phiên đăng nhập đã thay đổi.')
+        return saveTokens(res.data, { sameSession: true })
       })
+      .finally(() => {
+        if (refreshPromise === entry) refreshPromise = null
+      })
+    refreshPromise = entry
   }
-  return refreshPromise
+  return refreshPromise.promise
 }
 
 function expireSession() {
@@ -85,13 +92,20 @@ axiosClient.interceptors.response.use(
     const original = error.config
     const status = error.response?.status
     if (status === 401 && original && !original._retried && !NO_REFRESH.test(original.url || '')) {
+      const revision = original._sessionRevision
+      if (revision !== getSessionRevision()) return Promise.reject(toApiError(error))
       original._retried = true
+      const currentToken = getAccessToken()
+      if (currentToken && original.headers.Authorization !== `Bearer ${currentToken}`) {
+        original.headers.Authorization = `Bearer ${currentToken}`
+        return axiosClient(original)
+      }
       try {
         const session = await refreshAccessToken()
         original.headers.Authorization = `Bearer ${session.accessToken}`
         return axiosClient(original)
       } catch {
-        expireSession()
+        if (revision === getSessionRevision()) expireSession()
       }
     }
     return Promise.reject(toApiError(error))

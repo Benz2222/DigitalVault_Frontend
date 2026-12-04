@@ -1,8 +1,11 @@
 // "Database" giả cho MSW (test msw/node và khi bật VITE_USE_MOCK=true): người dùng theo hợp đồng BE /api/v1
 // + dữ liệu thông báo mô phỏng. Lưu trong localStorage để giữ trạng thái sau F5. Không dùng cho BE thật.
 const STORAGE_KEY = 'aeterna.mock.db'
-// 5: đảm bảo re-seed sạch khi chuyển nhánh khỏi PR cũ cũng dùng version 4; thêm dữ liệu Người thụ hưởng.
-const VERSION = 5
+// 6: gộp dữ liệu Người thụ hưởng lên nền Owner/Executor/Legal mới nhất; cũ hơn → seed lại.
+// 5: thống nhất store Owner qua ownerDb.js và làm mới dữ liệu phiên mẫu.
+// 4: thêm phiên mock và verifier mật khẩu; không tải lại model credentials cũ.
+// 3: gộp dữ liệu người dùng /api/v1 (trường id) với thông báo; cũ hơn → seed lại.
+const VERSION = 6
 
 // Đúng quy tắc mật khẩu BE: 12–128 ký tự, có chữ và số.
 export const DEMO_PASSWORD = 'Demo-password-2026-vault'
@@ -567,7 +570,7 @@ function seed() {
   const base = { password: DEMO_PASSWORD, status: 'Active', emailVerified: true, twoFactorMethod: null }
   return {
     version: VERSION,
-    nextUserId: 7,
+    nextUserId: 8,
     users: [
       { ...base, id: 1, fullName: 'Nguyễn Văn Chủ', email: 'owner@example.com', roles: ['Owner'], twoFactorMethod: 'Email' },
       { ...base, id: 2, fullName: 'Trần Thi Hành', email: 'executor@example.com', roles: ['Executor'] },
@@ -575,6 +578,7 @@ function seed() {
       { ...base, id: 4, fullName: 'Phạm Thụ Hưởng', email: 'beneficiary@example.com', roles: ['Beneficiary'] },
       { ...base, id: 5, fullName: 'Quản Trị Viên', email: 'admin@example.com', roles: ['Admin'] },
       { ...base, id: 6, fullName: 'Đa Vai Trò', email: 'multi@example.com', roles: ['Owner', 'Executor'] },
+      { ...base, id: 7, fullName: 'Nguyễn Minh Anh', email: 'minhanh@example.com', roles: ['Owner'] },
       { ...base, id: 99, fullName: 'Tài Khoản Khóa', email: 'locked@example.com', roles: ['Owner'], status: 'Locked' },
     ],
     notifications: seedNotifications(),
