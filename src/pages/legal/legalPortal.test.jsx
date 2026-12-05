@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
@@ -133,6 +133,26 @@ describe('Cổng Người thẩm định – quyết định', () => {
     await openCase(user, 503)
     await user.click(screen.getByRole('button', { name: 'Kiểm tra chữ ký giay-chung-tu.pdf' }))
     expect(await screen.findByText('Chữ ký hợp lệ')).toBeInTheDocument()
+  })
+
+  it('legalDetail_VerifySignature_RememberedAfterReopen_ButNotForReuploadedFile', async () => {
+    const user = userEvent.setup()
+    await openCase(user, 503)
+    await user.click(screen.getByRole('button', { name: 'Kiểm tra chữ ký giay-chung-tu.pdf' }))
+    await screen.findByText('Chữ ký hợp lệ')
+
+    // Mở lại hồ sơ (như tải lại trang, phiên đăng nhập vẫn còn): kết quả hiện ngay, nút đổi thành "Kiểm tra lại".
+    cleanup()
+    renderApp('/verifier/cases/503')
+    expect(await screen.findByText('Chữ ký hợp lệ')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Kiểm tra lại chữ ký giay-chung-tu.pdf' })).toBeInTheDocument()
+
+    // Tệp bị nộp lại (sha256 khác) → không hiện kết quả cũ.
+    cleanup()
+    executorDb().cases.find((c) => c.caseId === 503).documents[0].sha256 = 'f'.repeat(64)
+    renderApp('/verifier/cases/503')
+    expect(await screen.findByRole('button', { name: 'Kiểm tra chữ ký giay-chung-tu.pdf' })).toBeInTheDocument()
+    expect(screen.queryByText('Chữ ký hợp lệ')).not.toBeInTheDocument()
   })
 
   it('legalDetail_InProgress_ChatWithExecutor', async () => {

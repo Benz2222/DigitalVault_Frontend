@@ -7,6 +7,29 @@ import { documentTypeLabel } from '../../utils/handoverStatus'
 import { saveBlob } from '../../utils/saveBlob'
 import Alert from '../common/Alert'
 
+// BE không lưu / không trả lại kết quả kiểm tra chữ ký (HandoverDocumentDto không có trường này, không có API xem lại).
+// → Nhớ kết quả trong sessionStorage của tab: tải lại trang vẫn còn, đóng tab là mất.
+// Khóa gồm caseId + documentId + sha256 → tệp bị nộp lại (sha256 khác) thì kết quả cũ không hiện nhầm.
+// TODO(BE): khi BE trả kết quả kiểm tra gần nhất trong DTO giấy tờ thì đọc từ BE và bỏ phần này.
+const STORE_KEY = 'aeterna.legal.signatureChecks'
+const checkKey = (caseId, doc) => `${caseId}:${doc.documentId}:${doc.sha256 ?? ''}`
+
+function readChecks() {
+  try {
+    return JSON.parse(window.sessionStorage.getItem(STORE_KEY)) ?? {}
+  } catch {
+    return {}
+  }
+}
+
+function writeChecks(checks) {
+  try {
+    window.sessionStorage.setItem(STORE_KEY, JSON.stringify(checks))
+  } catch {
+    /* hết dung lượng / bị chặn → chỉ mất phần ghi nhớ, không ảnh hưởng thao tác */
+  }
+}
+
 /** Kết quả kiểm tra chữ ký số của một giấy tờ (VerifySignatureResultDto). */
 function SignatureResult({ result }) {
   const Icon = result.valid ? ShieldCheck : ShieldAlert
@@ -29,7 +52,7 @@ function SignatureResult({ result }) {
 /** Giấy tờ người thi hành đã nộp: tải về và kiểm tra chữ ký số (POST …/verify-signature). */
 export default function LegalDocumentsPanel({ caseId, documents }) {
   const [busyId, setBusyId] = useState(null)
-  const [results, setResults] = useState({})
+  const [results, setResults] = useState(readChecks)
   const [error, setError] = useState('')
 
   const download = async (doc) => {
@@ -49,7 +72,9 @@ export default function LegalDocumentsPanel({ caseId, documents }) {
     setError('')
     try {
       const result = await legalApi.verifyDocumentSignature(caseId, doc.documentId)
-      setResults((r) => ({ ...r, [doc.documentId]: result }))
+      const next = { ...readChecks(), [checkKey(caseId, doc)]: result }
+      writeChecks(next)
+      setResults(next)
     } catch (err) {
       setError(translateApiError(err))
     } finally {
@@ -65,42 +90,45 @@ export default function LegalDocumentsPanel({ caseId, documents }) {
         <p className="av-muted mb-0">Người thi hành chưa nộp giấy tờ nào.</p>
       ) : (
         <ul className="list-unstyled mb-0 d-flex flex-column gap-3">
-          {documents.map((d) => (
-            <li key={d.documentId} className="ex-asset" aria-label={d.fileName}>
-              <div className="ex-asset-head align-items-start">
-                <div className="d-flex gap-2" style={{ minWidth: 0 }}>
-                  <FileText size={18} aria-hidden="true" className="flex-shrink-0 mt-1" />
-                  <div style={{ minWidth: 0 }}>
-                    <div className="fw-semibold text-break">{d.fileName}</div>
-                    <div className="av-muted fs-14">
-                      {documentTypeLabel(d.documentType)} · Vòng {d.reviewRound} · {formatFileSize(d.sizeBytes)} · {formatDateTime(d.createdAt)}
+          {documents.map((d) => {
+            const checked = results[checkKey(caseId, d)]
+            return (
+              <li key={d.documentId} className="ex-asset" aria-label={d.fileName}>
+                <div className="ex-asset-head align-items-start">
+                  <div className="d-flex gap-2" style={{ minWidth: 0 }}>
+                    <FileText size={18} aria-hidden="true" className="flex-shrink-0 mt-1" />
+                    <div style={{ minWidth: 0 }}>
+                      <div className="fw-semibold text-break">{d.fileName}</div>
+                      <div className="av-muted fs-14">
+                        {documentTypeLabel(d.documentType)} · Vòng {d.reviewRound} · {formatFileSize(d.sizeBytes)} · {formatDateTime(d.createdAt)}
+                      </div>
                     </div>
                   </div>
+                  <div className="d-flex gap-2 flex-wrap">
+                    <button
+                      type="button"
+                      className="av-ghost-btn is-sm"
+                      onClick={() => verify(d)}
+                      disabled={busyId === `v${d.documentId}`}
+                      aria-label={`${checked ? 'Kiểm tra lại chữ ký' : 'Kiểm tra chữ ký'} ${d.fileName}`}
+                    >
+                      <ShieldCheck size={14} aria-hidden="true" /> {busyId === `v${d.documentId}` ? 'Đang kiểm tra...' : checked ? 'Kiểm tra lại' : 'Kiểm tra chữ ký'}
+                    </button>
+                    <button
+                      type="button"
+                      className="av-ghost-btn is-sm"
+                      onClick={() => download(d)}
+                      disabled={busyId === `d${d.documentId}`}
+                      aria-label={`Tải ${d.fileName}`}
+                    >
+                      <Download size={14} aria-hidden="true" /> Tải về
+                    </button>
+                  </div>
                 </div>
-                <div className="d-flex gap-2 flex-wrap">
-                  <button
-                    type="button"
-                    className="av-ghost-btn is-sm"
-                    onClick={() => verify(d)}
-                    disabled={busyId === `v${d.documentId}`}
-                    aria-label={`Kiểm tra chữ ký ${d.fileName}`}
-                  >
-                    <ShieldCheck size={14} aria-hidden="true" /> {busyId === `v${d.documentId}` ? 'Đang kiểm tra...' : 'Kiểm tra chữ ký'}
-                  </button>
-                  <button
-                    type="button"
-                    className="av-ghost-btn is-sm"
-                    onClick={() => download(d)}
-                    disabled={busyId === `d${d.documentId}`}
-                    aria-label={`Tải ${d.fileName}`}
-                  >
-                    <Download size={14} aria-hidden="true" /> Tải về
-                  </button>
-                </div>
-              </div>
-              {results[d.documentId] && <SignatureResult result={results[d.documentId]} />}
-            </li>
-          ))}
+                {checked && <SignatureResult result={checked} />}
+              </li>
+            )
+          })}
         </ul>
       )}
     </section>
