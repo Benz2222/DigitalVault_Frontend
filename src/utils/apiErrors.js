@@ -7,6 +7,7 @@ const DEFAULT_BY_STATUS = {
   404: 'Không tìm thấy dữ liệu yêu cầu.',
   409: 'Dữ liệu đã thay đổi hoặc bị trùng. Vui lòng tải lại và thử lại.',
   413: 'Tệp tải lên quá lớn.',
+  422: 'Dữ liệu chưa đáp ứng điều kiện nghiệp vụ.',
   428: 'Cần xác thực bổ sung trước khi tiếp tục.',
   429: 'Bạn thao tác quá nhanh. Vui lòng chờ khoảng 1 phút rồi thử lại.',
   500: 'Máy chủ đang gặp sự cố. Vui lòng thử lại sau ít phút.',
@@ -27,12 +28,29 @@ const BY_CODE = {
   INVALID_REFRESH_TOKEN: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
   REFRESH_TOKEN_REUSED: 'Phiên đăng nhập không còn hợp lệ. Vui lòng đăng nhập lại.',
   UNAUTHENTICATED: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+  // Mã chung cho các API nghiệp vụ (Executor, hồ sơ bàn giao, giấy tờ).
+  FORBIDDEN: 'Bạn không có quyền thực hiện thao tác này.',
+  NOT_FOUND: 'Không tìm thấy dữ liệu yêu cầu. Có thể đã bị xóa hoặc không còn thuộc quyền của bạn.',
+  PAYLOAD_TOO_LARGE: 'Tệp tải lên quá lớn. Vui lòng chọn tệp nhỏ hơn.',
+  UNSUPPORTED_FILE_TYPE: 'Định dạng tệp không được hỗ trợ. Vui lòng chọn tệp PDF hoặc ảnh.',
   INVALID_GOOGLE_TOKEN: 'Đăng nhập Google không thành công. Vui lòng thử lại.',
   GOOGLE_ACCOUNT_MISMATCH: 'Tài khoản Google này không khớp với tài khoản đã liên kết. Vui lòng chọn đúng tài khoản Google.',
   GOOGLE_UNAVAILABLE: 'Dịch vụ Google đang tạm lỗi. Vui lòng thử lại sau ít phút.',
   GOOGLE_LOGIN_NOT_CONFIGURED: 'Đăng nhập bằng Google hiện chưa được bật. Vui lòng dùng email và mật khẩu.',
   RATE_LIMITED: 'Bạn thao tác quá nhanh. Vui lòng chờ khoảng 1 phút rồi thử lại.',
   DATA_STORE_ERROR: 'Máy chủ đang gặp sự cố. Vui lòng thử lại sau ít phút.',
+  // Mã lỗi phân bổ người thụ hưởng & bảo mật bước hai (theo swagger /api/v1).
+  ALLOCATION_EXCEEDS_100: 'Tổng tỷ lệ phân bổ cho tài sản này không được vượt quá 100%.',
+  CANNOT_ALLOCATE_TO_SELF: 'Bạn không thể tự chỉ định chính mình làm người thụ hưởng.',
+  BENEFICIARY_NOT_ELIGIBLE: 'Email này chưa có tài khoản hoạt động hoặc không đủ điều kiện làm người thụ hưởng.',
+  DUPLICATE_BENEFICIARY: 'Người thụ hưởng này đã được phân bổ cho tài sản này rồi.',
+  VAULT_NOT_EDITABLE: 'Kho lưu trữ hiện không ở trạng thái cho phép chỉnh sửa phân bổ.',
+  HANDOVER_IN_PROGRESS: 'Kho đang trong quy trình bàn giao nên không thể thay đổi phân bổ.',
+  VAULT_HAS_NO_ASSETS: 'Kho lưu trữ hiện chưa có tài sản hoạt động nào để phân bổ.',
+  CONCURRENCY_CONFLICT: 'Dữ liệu vừa được cập nhật ở nơi khác. Vui lòng tải lại và thử lại.',
+  STEP_UP_REQUIRED: 'Phiên xác thực bổ sung chưa kích hoạt hoặc đã hết hạn. Vui lòng xác thực OTP để tiếp tục.',
+  RECEIPT_ALREADY_CONFIRMED: 'Tài sản này đã được xác nhận nhận bàn giao trước đó.',
+  GRANT_NOT_ACCESSIBLE: 'Tài sản này chưa đến giai đoạn bàn giao hoặc bạn không có quyền tiếp cận.',
 }
 
 // Một số câu BE trả bằng tiếng Anh → câu tiếng Việt dễ hiểu.
@@ -48,6 +66,11 @@ const KNOWN_MESSAGES = [
   [/(code|otp|challenge).*expired|expired.*(code|otp|challenge)/i, 'Mã xác thực đã hết hạn. Vui lòng gửi lại mã.'],
   [/locked/i, 'Tài khoản đã bị khóa. Vui lòng liên hệ quản trị viên.'],
   [/disabled/i, 'Tài khoản đã bị vô hiệu hóa.'],
+  [/CANNOT_ALLOCATE_TO_SELF/i, 'Bạn không thể tự chỉ định chính mình làm người thụ hưởng.'],
+  [/ALLOCATION_EXCEEDS_100/i, 'Tổng tỷ lệ phân bổ cho tài sản này không được vượt quá 100%.'],
+  [/BENEFICIARY_NOT_ELIGIBLE/i, 'Email này chưa có tài khoản hoạt động hoặc không đủ điều kiện làm người thụ hưởng.'],
+  [/DUPLICATE_BENEFICIARY/i, 'Người thụ hưởng này đã được phân bổ cho tài sản này rồi.'],
+  [/STEP_UP_REQUIRED/i, 'Vui lòng xác thực mã OTP để tiếp tục.'],
 ]
 
 function hasVietnamese(text) {

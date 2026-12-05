@@ -117,7 +117,8 @@ export default function NotificationsPage({ role }) {
     setActionError('')
     setMarkingId(item.id)
     try {
-      const updated = await markNotificationRead(item.id)
+      const updatedRes = await markNotificationRead(item.id)
+      const updated = updatedRes?.id ? updatedRes : { ...item, isRead: true, readAt: new Date().toISOString() }
       setData((prev) => {
         const nextItems = statusFilter === 'unread'
           ? prev.items.filter((n) => n.id !== item.id)

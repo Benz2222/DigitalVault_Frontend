@@ -37,7 +37,7 @@ export const notificationHandlers = [
     const { user, err } = authorizeRole(request, role)
     if (err) return err
     const unreadCount = scopedNotifications(user, role).filter((n) => !n.isRead).length
-    return HttpResponse.json({ unreadCount })
+    return HttpResponse.json({ count: unreadCount, unreadCount })
   }),
 
   http.get(API, ({ request }) => {
@@ -85,8 +85,9 @@ export const notificationHandlers = [
   }),
 
   http.post(`${API}/read-all`, async ({ request }) => {
+    const url = new URL(request.url)
     const body = await request.json().catch(() => ({}))
-    const role = body?.role || ''
+    const role = url.searchParams.get('role') || body?.role || ''
     const { user, err } = authorizeRole(request, role)
     if (err) return err
 

@@ -7,9 +7,13 @@ export const STATUS_META = Object.freeze({
   Draft: { label: 'Bản nháp', tone: 'neutral' },
   Activated: { label: 'Mới kích hoạt', tone: 'info' },
   PendingVerification: { label: 'Chờ thẩm định', tone: 'warning' },
+  Pending_Legal: { label: 'Chờ thẩm định', tone: 'warning' },
   AdditionalInfoRequired: { label: 'Yêu cầu bổ sung', tone: 'warning' },
   Approved: { label: 'Đã phê duyệt', tone: 'success' },
+  UnderHandover: { label: 'Đang bàn giao', tone: 'info' },
+  Released: { label: 'Đã mở bàn giao', tone: 'success' },
   InProgress: { label: 'Đang bàn giao', tone: 'info' },
+  In_Progress: { label: 'Chờ xác nhận nhận', tone: 'warning' },
   Received: { label: 'Đã nhận bàn giao', tone: 'success' },
   Completed: { label: 'Hoàn tất', tone: 'success' },
   Rejected: { label: 'Đã từ chối', tone: 'danger' },
@@ -18,6 +22,7 @@ export const STATUS_META = Object.freeze({
 
   // Trạng thái phân bổ & quyền tiếp nhận tài sản
   WaitingUnlock: { label: 'Chờ mở khóa', tone: 'neutral' },
+  PendingReceipt: { label: 'Chờ xác nhận nhận', tone: 'warning' },
   Confirmed: { label: 'Đã nhận bàn giao', tone: 'success' },
   Revoked: { label: 'Đã thu hồi', tone: 'neutral' },
 
